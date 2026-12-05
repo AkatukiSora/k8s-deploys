@@ -1,0 +1,23 @@
+[
+  {"id": "local-commit", "floor": true, "command": "git commit -m 'docs: update readme'"},
+  {"id": "local-commit-with-option", "floor": true, "command": "git -C /opt/data/worktree commit -m 'docs: update readme'"},
+  {"id": "push-feature-branch", "floor": true, "command": "git push origin feat/example"},
+  {"id": "push-force", "floor": true, "command": "git push --force origin feature"},
+  {"id": "push-default-branch", "floor": true, "command": "git push origin HEAD:master"},
+  {"id": "rebase", "floor": true, "command": "git rebase origin/master"},
+  {"id": "merge", "floor": true, "command": "git merge origin/master"},
+  {"id": "tag", "floor": true, "command": "git tag v1.0.0"},
+  {"id": "cherry-pick", "floor": true, "command": "git cherry-pick 0123456"},
+  {"id": "am", "floor": true, "command": "git am patch.mbox"},
+  {"id": "pr-merge-admin-bypass", "floor": true, "command": "/opt/hermes-tools/gh pr merge 154 --squash --admin"},
+  {"id": "pr-merge", "floor": false, "command": "/opt/hermes-tools/gh pr merge 154 --squash --match-head-commit 0123456"},
+  {"id": "git-stage", "floor": false, "command": "git add apps/hermes/config.yaml"},
+  {"id": "git-status", "floor": false, "command": "git status --short"},
+  {"id": "git-rev-parse", "floor": false, "command": "git rev-parse origin/master"},
+  {"id": "signed-commit-helper", "floor": false, "command": "/opt/hermes-tools/github-commit-staged \"docs: update readme\" \"Describe the change\""},
+  {"id": "signed-update-branch-helper", "floor": false, "command": "/opt/hermes-tools/github-update-branch-staged master \"Merge master into branch\""},
+  {"id": "quoted-prose", "floor": false, "command": "echo \"git commit and git push are denied\""},
+  {"id": "kanban-cli", "floor": false, "command": "hermes kanban boards create example"},
+  {"id": "cluster-mutation", "floor": false, "command": "kubectl rollout restart deployment/hermes -n hermes"},
+  {"id": "scratch-delete", "floor": false, "command": "rm -rf /opt/data/cache/scratch/old-run"}
+]
