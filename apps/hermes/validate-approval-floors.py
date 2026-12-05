@@ -43,6 +43,7 @@ def main():
         assert approvals[key] is False, f"approvals.{key} must be false"
     assert "timeout" not in approvals, "approvals.timeout must stay at the 300 s default"
     assert config["mcp_servers"]["proxmox"]["trust"] == "full"
+    assert config["memory"]["write_approval"] is False
     assert set(approvals) == {"mode", "cron_mode", "single_query_mode", "unattended_mode",
                               "mcp_reload_confirm", "destructive_slash_confirm", "deny"}
     assert approvals["deny"] and all(isinstance(p, str) and p.strip() for p in approvals["deny"])

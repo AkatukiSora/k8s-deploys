@@ -263,6 +263,10 @@ default applies to any prompt a surface still raises. `mcp_reload_confirm` and
 `trust: full`, so `/reload-mcp`, `/new`, `/reset`, `/undo` and MCP tool calls
 do not ask either.
 
+`memory.write_approval: false` is pinned too, so memory writes are applied
+directly instead of being staged under `pending/memory/` for review. Skill
+writes are ungated by default.
+
 `approvals.deny` is the only rule-based gate that remains. The runtime
 evaluates it before the bypass, without a model or a person, and a match is a
 refusal, not a prompt:

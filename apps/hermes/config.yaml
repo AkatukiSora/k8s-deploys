@@ -138,6 +138,9 @@ approvals:
     - "git cherry-pick*"
     - "git am*"
     - "gh pr merge*--admin*"
+# Memory writes are applied directly instead of staged under pending/memory.
+memory:
+  write_approval: false
 group_sessions_per_user: true
 thread_sessions_per_user: true
 discord:
