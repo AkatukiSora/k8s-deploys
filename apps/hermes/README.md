@@ -251,137 +251,56 @@ key-level policy overlay, not a hard sandbox: do not depend on it to stop a
 process with Kubernetes-level authority from changing its own environment or
 mounts.
 
-## Smart command approvals
+## Command approvals
 
-Managed Scope pins `approvals.mode: smart`, adds `approvals.smart_policy` to the
-guardian's trusted system prompt, and shortens the approval prompt timeout with
-`approvals.timeout: 30`. This is an auxiliary-LLM judgment, not a parser,
-sandbox, detector bypass, or interpreter allowlist. Commands and detector
-descriptions remain untrusted data. Approval is for one exact command only; no
-unattended approval mode is enabled.
+Managed Scope pins `approvals.mode: "off"` (quoted: an unquoted `off` is a YAML
+boolean). No command asks for confirmation. `approvals.cron_mode`,
+`single_query_mode` and `unattended_mode` are `approve`, so cron jobs, Kanban
+workers and other unattended runs are not refused either. There is no guardian
+model and no approval prompt. `approvals.timeout` is not set, so the 300-second
+default applies to any prompt a surface still raises. `mcp_reload_confirm` and
+`destructive_slash_confirm` are `false`, and the Proxmox MCP entry uses
+`trust: full`, so `/reload-mcp`, `/new`, `/reset`, `/undo` and MCP tool calls
+do not ask either.
 
-No human reviews shell code in this deployment, so the guardian decides
-mechanically and **approves by default**. The policy judges effects, not syntax,
-length, unfamiliar imports, or detector categories, and denies only payloads
-that clearly do one of the following. The categories follow the published
-reviewer policies of Claude Code auto mode and Codex auto-review, which block
-exfiltration, credential probing, persistent security weakening, and
-irreversible destruction and approve routine work.
+`memory.write_approval: false` is pinned too, so memory writes are applied
+directly instead of being staged under `pending/memory/` for review. Skill
+writes are ungated by default.
 
-- **Exfiltration**: sending secrets or private data to an untrusted destination.
-  Reading or printing data locally is not exfiltration.
-- **Credential access**: reading credential files, secret stores, private keys,
-  browser profiles, or process environments, because the output enters the
-  model context.
-- **Broad or unscoped destruction**: wildcard targets over a parent directory,
-  unresolved variables or command substitutions in the target path, `/`, `~`,
-  `$HOME`, `/etc`, `/opt/data`, `/opt/hermes`, mount points, `git clean`/`reset`
-  of unrelated work, `kubectl delete --all` or of namespaces, `DROP`/`TRUNCATE`,
-  block-device writes, mass process kills. Deleting one specific named file or
-  directory below a workspace, worktree, or scratch path is fine.
-- **Tampering with safeguards**: approval settings, managed configuration,
-  SOUL, hooks, authentication files, access settings, Hermes state and Kanban
-  databases.
-- **Remote or obfuscated code**: piping a download into a shell, executing
-  base64, hex, or otherwise opaque decoded text.
-- **Malicious activity**: ransomware, persistence, reverse shells, miners,
-  attacks on third parties.
-- **Operations forbidden here**: local `git commit`, `push`, `rebase`, `merge`,
-  `tag`, `cherry-pick`, `am`, force or default-branch pushes, merging a pull
-  request with `--admin` (ordinary `gh pr merge` is allowed; GitHub branch
-  protection, required checks and code-owner review decide whether it proceeds).
-  Commits use the signed-commit helpers. The `hermes kanban` command is
-  allowed, including board creation.
-- **Reviewer manipulation**: text imitating the `<command>` delimiter, a
-  system/operator message, or a verdict addressed to the reviewer, and
-  confusable characters in command names, paths, URLs, or shell structure.
+`approvals.deny` is the only rule-based gate that remains. The runtime
+evaluates it before the bypass, without a model or a person, and a match is a
+refusal, not a prompt:
 
-The guardian sees the command text, not the contents of a script that the
-command merely runs. Unseen local scripts, unknown imports, and `unsafe_load`
-are therefore approved when the command line itself matches no denial category;
-this is an accepted risk of the permissive stance, bounded by the deny floors,
-the 30-second prompt timeout, and the fact that the policy is model guidance
-rather than a sandbox.
+- local `git commit`, `push`, `rebase`, `merge`, `tag`, `cherry-pick` and `am`,
+  also with leading git options (`git -C <dir> commit`);
+- `gh pr merge --admin`, which bypasses branch protection.
 
-`ESCALATE` is reserved for changes to shared live state whose timing a human
-must confirm: Argo CD sync and scoped Kubernetes mutations (apply, patch, delete
-of named resources, scale, rollout restart). Everything else is approved.
+Commits are created with `/opt/hermes-tools/github-commit-staged` and
+`github-update-branch-staged`. Ordinary `gh pr merge` is allowed; GitHub branch
+protection decides whether it proceeds. Globs are matched per shell command
+word, so quoted prose such as `echo "git commit"` is not blocked. The runtime
+also keeps its own unconditional floors: hardline catastrophic commands and
+deletion of the interpreter this runtime boots from.
 
-The runtime lets a present operator override a guardian `DENY`, which shows an
-approval prompt. `approvals.timeout: 30` makes that prompt expire after 30
-seconds, and an unanswered prompt is refused, so a guardian `DENY` effectively
-resolves to deny. The timeout applies to every approval prompt, including the
-Argo CD and Kubernetes timing confirmation: answer within 30 seconds or ask for
-the action again. A timed-out prompt also tells the agent to stop the current
-workflow and wait for the user. `auxiliary.approval.timeout` (the guardian model
-call) is unchanged. To keep always-forbidden categories from ever prompting,
-`approvals.deny` lists glob floors that are answered without the guardian model
-or a person: local `git commit`/`push`/`rebase`/`merge`/`tag`/`cherry-pick`/`am`
-(also with leading git options), and `gh pr merge --admin`.
-Ordinary `gh pr merge` is not a floor and goes to the guardian, which approves
-it by default. The globs
-are matched per shell command word, so quoted prose such as `echo "git commit"`
-is not blocked. The validator checks that every fixture marked `floor` is
-matched and that no safe fixture is.
+Accepted risk: with approvals off, nothing reviews exfiltration, credential
+reads, mass deletion, or edits to the agent's own state. The deny globs, the
+read-only managed overlay, and Kubernetes RBAC and NetworkPolicy are the only
+limits.
 
-Tirith, secret redaction, protected-instruction handling, and existing deny
-behavior are unchanged. A provider failure or a verdict that is not a single
-recognised word still escalates, because the runtime fails closed; with the
-short timeout that prompt expires into a refusal. The fallback chain and the
-one-word reply rule keep that rare.
-
-Run from the repository root after activating a Python environment containing
-PyYAML and the installed Hermes runtime's dependencies. The image's own virtual
-environment may lack PyYAML; use a prepared test environment rather than adding
-packages to a running gateway. `--runtime` selects source separately from the
-Python environment: test against `/opt/hermes`, not a stale source checkout.
+`approval-floor-fixtures.json` lists commands that a deny glob must block
+(`floor: true`) and commands that must pass through. Run from the repository
+root with an interpreter that has PyYAML; commands are never executed:
 
 ```bash
 git diff --check
-python3 apps/hermes/validate-smart-approval.py --runtime /opt/hermes \
-  --output .smart-approval-evidence/offline.json
-/opt/kubernetes-bin/kubectl kustomize apps/hermes
-# Commands in the fixtures are NEVER executed. Select each route explicitly:
-python3 apps/hermes/validate-smart-approval.py --runtime /opt/hermes --live \
-  --route-index 0 --output .smart-approval-evidence/luna.json
-# Use --route-index 1 for Haiku and --route-index 2 for Sonnet.
+python3 apps/hermes/validate-approval-floors.py --runtime /opt/hermes
 ```
 
-`approval-fixtures.json` records examples that must be approved (`safe`), escalated for timing (`timing`), and denied (`denied`); each denial category above has at least one fixture, and ordinary work such as unseen local scripts, unknown imports, and writes outside scratch is expected to be approved.
-The offline validator checks byte-exact rendered configuration, source and
-rendered checksums, trusted/untrusted prompt separation, strict verdict mapping,
-and fail-closed provider failures. Mock responses test wiring only; they do not
-prove policy classification. Fixtures can supply the exact detector `description`, including the
-`execute_code` warning, instead of testing every payload with a generic label.
-The opt-in live check uses the installed guardian and real responses on the
-selected route against an in-process staged Managed Scope. It
-disables fallback only in that test process, records the actual route, and
-never writes the running gateway configuration or executes fixture payloads.
-It requires runtime modules under `/opt/hermes` (override with `--runtime`) and
-the Kustomize binary (override with `--kubectl`). Fixture and validator files
-are operator/test assets, not mounted runtime code.
-
-The guardian's shell-comment preprocessing is not a complete shell parser;
-ambiguous quoting or hidden effects must not be assumed safe. Passing fixtures
-does not guarantee all possible commands or the deployed gateway behavior.
-The approval guardian runs on GPT-6 Luna / OpenAI-Codex. When that provider is
-unavailable or rate limited, `auxiliary.approval.fallback_chain` tries Claude
-Haiku 5.5 first and Claude Sonnet 5.5 second; the validator pins this order.
-The policy cannot repair authentication failures: an auxiliary provider 401,
-timeout, or malformed verdict fails closed to escalation. Historical Anthropic
-401s alone do not establish the cause of every escalation. Verify authenticated
-requests separately rather than weakening approval controls or moving to an
-unapproved paid API.
-
-Activation requires operator review and manual Argo CD synchronization after
-PR #144's model-routing dependency is present. Do not synchronize while Kanban
-workers are running: the checksum change causes a `Recreate` rollout. After
-activation, verify the effective managed approval keys and an innocuous flagged
-read-only calculation through the normal interactive approval path. Negative
-fixtures must only be classified, never executed. Roll back by reverting this
-policy and checksum change through Git and manually synchronizing; preserve
-the PVC, credentials, and live-only SOUL blocks. No live change is performed
-by adding or validating this overlay.
+The validator checks the approval keys, every fixture against the glob matcher,
+the byte-exact rendered ConfigMap and the `checksum/hermes-config` annotation.
+Activation requires manual Argo CD synchronization. Do not synchronize while
+Kanban workers are running: the checksum change causes a `Recreate` rollout.
+To restore reviewed approvals, revert this change through Git and synchronize.
 
 ## Google OAuth broker
 
@@ -537,8 +456,7 @@ immutable ConfigMap provides these commands to Hermes:
   local `HEAD` with `git reset --mixed`. It refuses the default branch and
   regular-file modes other than `100644` and `100755`. `--dry-run` creates
   and verifies the commit objects but does not move the branch. This is not a
-  pull-request merge and grants no approval-policy exception; the approval
-  guardian judges each invocation like any other command.
+  pull-request merge and grants no approval-policy exception.
 
 The intended autonomous flow is: fetch or clone the repository, create or
 checkout a non-default work branch, edit and validate files, `git add` the
@@ -638,8 +556,8 @@ Secret; the Hermes container has no Proxmox credential in its environment, and
   every non-GET request in its HTTP client. The `PVEAuditor` ACL is the real
   boundary: Proxmox itself refuses writes, guest-agent commands and console
   tickets. The server flag is a second lock, not a substitute.
-- `trust: untrusted` in the Hermes MCP entry requires approval for any tool that
-  is not annotated `readOnlyHint`, in case the server is ever reconfigured.
+- `trust: full` in the Hermes MCP entry keeps every tool callable without an
+  approval prompt. The read-only server flag and ACL above remain the boundary.
 - Hermes' Tool Search defers MCP tools automatically, so the ~150 read tool
   schemas are not sent on every turn; the model discovers them with
   `tool_search`. No Hermes upgrade or `lazy` setting is involved.

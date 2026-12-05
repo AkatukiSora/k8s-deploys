@@ -20,7 +20,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/hermes-config: 785f953b90c4980e4d6a34d2957c7cd23da1ae51f64873bd0708802c803e1077
+        checksum/hermes-config: 2f342692ca4546ee514bbed659b4747cac21cae765db85bc685ac75eb6bf5510
         checksum/hermes-vikunja-adapter: dd679ab6870f9fa90950558bc532efa3da2ff5151516ef2ce2c49944d49e0085
         checksum/hermes-vikunja-read-proxy: df88414001005fcf57beb05c7700fa76579dfc1f96eb8aa634ce6ba2d1e7e41c
         checksum/hermes-vikunja-tools: a9ac268f7c94bbec319019833ba71b7b90feb682af7c648db00c958ef992f318
