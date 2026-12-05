@@ -257,7 +257,11 @@ Managed Scope pins `approvals.mode: "off"` (quoted: an unquoted `off` is a YAML
 boolean). No command asks for confirmation. `approvals.cron_mode`,
 `single_query_mode` and `unattended_mode` are `approve`, so cron jobs, Kanban
 workers and other unattended runs are not refused either. There is no guardian
-model, no approval prompt and no prompt timeout.
+model and no approval prompt. `approvals.timeout` is not set, so the 300-second
+default applies to any prompt a surface still raises. `mcp_reload_confirm` and
+`destructive_slash_confirm` are `false`, and the Proxmox MCP entry uses
+`trust: full`, so `/reload-mcp`, `/new`, `/reset`, `/undo` and MCP tool calls
+do not ask either.
 
 `approvals.deny` is the only rule-based gate that remains. The runtime
 evaluates it before the bypass, without a model or a person, and a match is a
@@ -548,8 +552,8 @@ Secret; the Hermes container has no Proxmox credential in its environment, and
   every non-GET request in its HTTP client. The `PVEAuditor` ACL is the real
   boundary: Proxmox itself refuses writes, guest-agent commands and console
   tickets. The server flag is a second lock, not a substitute.
-- `trust: untrusted` in the Hermes MCP entry requires approval for any tool that
-  is not annotated `readOnlyHint`, in case the server is ever reconfigured.
+- `trust: full` in the Hermes MCP entry keeps every tool callable without an
+  approval prompt. The read-only server flag and ACL above remain the boundary.
 - Hermes' Tool Search defers MCP tools automatically, so the ~150 read tool
   schemas are not sent on every turn; the model discovers them with
   `tool_search`. No Hermes upgrade or `lazy` setting is involved.

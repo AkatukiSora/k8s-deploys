@@ -39,7 +39,12 @@ def main():
     assert approvals["mode"] == "off", 'approvals.mode must be the string "off"'
     for key in ("cron_mode", "single_query_mode", "unattended_mode"):
         assert approvals[key] == "approve", f"approvals.{key} must be approve"
-    assert set(approvals) == {"mode", "cron_mode", "single_query_mode", "unattended_mode", "deny"}
+    for key in ("mcp_reload_confirm", "destructive_slash_confirm"):
+        assert approvals[key] is False, f"approvals.{key} must be false"
+    assert "timeout" not in approvals, "approvals.timeout must stay at the 300 s default"
+    assert config["mcp_servers"]["proxmox"]["trust"] == "full"
+    assert set(approvals) == {"mode", "cron_mode", "single_query_mode", "unattended_mode",
+                              "mcp_reload_confirm", "destructive_slash_confirm", "deny"}
     assert approvals["deny"] and all(isinstance(p, str) and p.strip() for p in approvals["deny"])
 
     fixtures = json.loads((HERE / "approval-floor-fixtures.json").read_text())

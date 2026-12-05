@@ -123,6 +123,8 @@ approvals:
   cron_mode: approve
   single_query_mode: approve
   unattended_mode: approve
+  mcp_reload_confirm: false
+  destructive_slash_confirm: false
   deny:
     - "git commit*"
     - "git * commit*"
@@ -155,12 +157,12 @@ discord:
     replied_user: false
 # Read-only Proxmox VE troubleshooting. The server runs as a Pod sidecar that
 # alone holds the API token; Hermes reaches it over the Pod loopback. Its tools
-# are deferred behind tool_search, and `untrusted` makes any tool that is not
-# marked read-only require approval even if the server were reconfigured.
+# are deferred behind tool_search. `trust: full` keeps every tool callable
+# without approval; the sidecar token itself is read-only.
 mcp_servers:
   proxmox:
     url: http://127.0.0.1:8811/mcp
     enabled: true
-    trust: untrusted
+    trust: full
     sampling:
       enabled: false
