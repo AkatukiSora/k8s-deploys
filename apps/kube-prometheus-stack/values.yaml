@@ -125,6 +125,13 @@ prometheus:
     scrapeInterval: 1m
     evaluationInterval: 1m
     retention: 10d
+    # Requests from 7 days of steady-state usage (CPU avg ~150m, p95 ~205m;
+    # memory p95 ~1.5Gi, max ~1.65Gi) plus small headroom. No memory limit, so
+    # WAL replay spikes cannot trigger an OOM kill.
+    resources:
+      requests:
+        cpu: 250m
+        memory: 1700Mi
     storageSpec:
       volumeClaimTemplate:
         spec:
