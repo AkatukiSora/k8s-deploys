@@ -111,7 +111,7 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "-2"
 spec:
-  itemPath: "vaults/ehfcjhym4ifnf5qu634gng55mi/items/sjjphfngmqfdmjaaxq5n7zodu4"
+  itemPath: "vaults/ehfcjhym4ifnf5qu634gng55mi/items/axdsvwgc7uwzivrgbwvpnckbsy"
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
