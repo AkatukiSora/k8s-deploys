@@ -9,6 +9,9 @@ authentik:
 
 global:
   env:
+    # Required from 2026.11. Seeds the Base URL system setting when it is empty.
+    - name: AUTHENTIK_WEB__BASE_URL
+      value: https://auth.akatuki-host.com
     - name: AUTHENTIK_POSTGRESQL__HOST
       value: authentik-postgres-rw.authentik
     - name: AUTHENTIK_POSTGRESQL__PORT
