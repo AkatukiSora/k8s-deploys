@@ -158,6 +158,12 @@ discord:
     roles: false
     users: false
     replied_user: false
+# web_extract needs a backend that can fetch page content; the default
+# search-only backend cannot. Firecrawl handles JavaScript-rendered pages.
+# If it fails (outage, quota exhausted, missing key), Hermes serves that single
+# call from the keyless free tier (web.keyless_rescue, on by default).
+web:
+  extract_backend: firecrawl
 # Read-only Proxmox VE troubleshooting. The server runs as a Pod sidecar that
 # alone holds the API token; Hermes reaches it over the Pod loopback. Its tools
 # are deferred behind tool_search. `trust: full` keeps every tool callable

@@ -20,7 +20,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/hermes-config: 836373f4dbd4aaf9a2bbd2bdf1fe3c175b396523876a044caf48fdddfa28a944
+        checksum/hermes-config: d3fafa735b8d0560cca935ba57259dc3ec860bf0b96b3bcb3255453c36467ccf
         checksum/hermes-vikunja-adapter: dd679ab6870f9fa90950558bc532efa3da2ff5151516ef2ce2c49944d49e0085
         checksum/hermes-vikunja-read-proxy: df88414001005fcf57beb05c7700fa76579dfc1f96eb8aa634ce6ba2d1e7e41c
         checksum/hermes-vikunja-tools: a9ac268f7c94bbec319019833ba71b7b90feb682af7c648db00c958ef992f318
@@ -435,6 +435,17 @@ spec:
                 secretKeyRef:
                   name: hermes-grafana
                   key: GRAFANA_SERVICE_ACCOUNT_TOKEN
+            # The Pod runs as a non-root user without user namespaces (seccomp),
+            # so Chromium's own sandbox cannot start. Hermes only injects this
+            # flag for root/Docker/AppArmor hosts, so set it explicitly. The
+            # container's seccomp profile and non-root user remain the boundary.
+            - name: AGENT_BROWSER_ARGS
+              value: --no-sandbox,--disable-dev-shm-usage
+            - name: FIRECRAWL_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: hermes-firecrawl
+                  key: FIRECRAWL_API_KEY
             - name: CONTEXT7_API_KEY
               valueFrom:
                 secretKeyRef:
@@ -738,7 +749,7 @@ spec:
         - name: proxmox-mcp
           command:
             - proxmox-mcp-server-http
-          image: "ghcr.io/ry-ops/proxmox-mcp-server:2.14.0@sha256:046b9b7a3f8c8af760849e54c141cf44eeadc64ce3dcb288a1811ca12341bfdd"
+          image: "ghcr.io/ry-ops/proxmox-mcp-server:3.1.2@sha256:ebddd4f0116be0d2bc4823daae8c5a06a7fd1574761f419e8f38bc9009a318b2"
           imagePullPolicy: IfNotPresent
           env:
             - name: PROXMOX_HOST
@@ -772,24 +783,26 @@ spec:
               value: "1"
           # Process-level checks only: a revoked or expired Proxmox token must not
           # mark the whole Pod NotReady.
+          # The image ships no curl (removed in 2.18.4), so probe with the bundled
+          # Python. The server listens on loopback only, which httpGet cannot reach.
           livenessProbe:
             exec:
               command:
-                - /bin/sh
-                - -ec
-                - curl -fsS --max-time 3 http://127.0.0.1:8811/healthz >/dev/null
+                - python
+                - -c
+                - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8811/healthz", timeout=3)
             failureThreshold: 3
             periodSeconds: 20
-            timeoutSeconds: 3
+            timeoutSeconds: 5
           readinessProbe:
             exec:
               command:
-                - /bin/sh
-                - -ec
-                - curl -fsS --max-time 3 http://127.0.0.1:8811/healthz >/dev/null
+                - python
+                - -c
+                - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8811/healthz", timeout=3)
             failureThreshold: 3
             periodSeconds: 10
-            timeoutSeconds: 3
+            timeoutSeconds: 5
           resources:
             limits:
               cpu: 250m
