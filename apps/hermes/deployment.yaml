@@ -435,12 +435,6 @@ spec:
                 secretKeyRef:
                   name: hermes-grafana
                   key: GRAFANA_SERVICE_ACCOUNT_TOKEN
-            # The Pod runs as a non-root user without user namespaces (seccomp),
-            # so Chromium's own sandbox cannot start. Hermes only injects this
-            # flag for root/Docker/AppArmor hosts, so set it explicitly. The
-            # container's seccomp profile and non-root user remain the boundary.
-            - name: AGENT_BROWSER_ARGS
-              value: --no-sandbox,--disable-dev-shm-usage
             - name: FIRECRAWL_API_KEY
               valueFrom:
                 secretKeyRef:
