@@ -67,9 +67,10 @@ class ManifestTests(unittest.TestCase):
         agent = next(item for item in containers if item["name"] == "hermes")
         self.assertEqual(agent["image"], IMAGE)
 
-    def test_managed_config_checksum(self):
-        digest = hashlib.sha256((APP / "config.yaml").read_bytes()).hexdigest()
-        self.assertEqual(self.deployment["spec"]["template"]["metadata"]["annotations"]["checksum/hermes-config"], digest)
+    def test_managed_config_is_a_hashed_configmap_reference(self):
+        volumes = self.deployment["spec"]["template"]["spec"]["volumes"]
+        self.assertIn("hermes-config", [v["configMap"]["name"] for v in volumes if "configMap" in v])
+        self.assertNotIn("checksum/hermes-config", self.deployment["spec"]["template"]["metadata"].get("annotations", {}))
 
     def test_openrouter_routes_are_last_resort(self):
         self.assertEqual(self.config["model"], {

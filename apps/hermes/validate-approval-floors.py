@@ -64,14 +64,13 @@ def main():
         [args.kubectl, "kustomize", str(HERE)], check=True, text=True, capture_output=True,
     ).stdout
     docs = list(yaml.safe_load_all(rendered))
-    cm = next(d for d in docs if d["kind"] == "ConfigMap" and d["metadata"]["name"] == "hermes-config")
+    cm = next(d for d in docs if d["kind"] == "ConfigMap" and d["metadata"]["name"].startswith("hermes-config-"))
     deploy = next(d for d in docs if d["kind"] == "Deployment" and d["metadata"]["name"] == "hermes")
-    annotation = "checksum/hermes-config"
-    expected = hashlib.sha256((HERE / "config.yaml").read_bytes()).hexdigest()
-    declared = yaml.safe_load((HERE / "deployment.yaml").read_text())
+    volumes = deploy["spec"]["template"]["spec"]["volumes"]
+    assert cm["metadata"]["name"] in [v["configMap"]["name"] for v in volumes if "configMap" in v], \
+        "Deployment does not reference the rendered hermes-config ConfigMap"
     assert cm["data"]["config.yaml"] == source, "Rendered ConfigMap byte mismatch"
-    assert declared["spec"]["template"]["metadata"]["annotations"][annotation] == expected
-    assert deploy["spec"]["template"]["metadata"]["annotations"][annotation] == expected
+    expected = hashlib.sha256((HERE / "config.yaml").read_bytes()).hexdigest()
     print(json.dumps({"config_sha256": expected, "floor_fixtures": sum(f["floor"] for f in fixtures),
                       "passthrough_fixtures": sum(not f["floor"] for f in fixtures)}, indent=2))
 

@@ -104,7 +104,7 @@ The `hermes-config` Managed Scope applies this setting after manual sync; start
 a new Discord session to pick it up. Because the Deployment uses `Recreate`,
 rollout interrupts an in-flight worker; confirm the Kanban worker queue is idle
 before synchronizing. Roll back by reverting this change (including the config
-checksum and main image) and manually synchronizing. Runtime tool visibility
+and main image) and manually synchronizing. Runtime tool visibility
 and image behavior have not yet been verified.
 
 Run the offline manifest checks with
@@ -298,9 +298,9 @@ python3 apps/hermes/validate-approval-floors.py --runtime /opt/hermes
 ```
 
 The validator checks the approval keys, every fixture against the glob matcher,
-the byte-exact rendered ConfigMap and the `checksum/hermes-config` annotation.
+the byte-exact rendered ConfigMap and the Deployment's reference to it.
 Activation requires manual Argo CD synchronization. Do not synchronize while
-Kanban workers are running: the checksum change causes a `Recreate` rollout.
+Kanban workers are running: the changed ConfigMap name causes a `Recreate` rollout.
 To restore reviewed approvals, revert this change through Git and synchronize.
 
 ## Google OAuth broker
@@ -379,7 +379,7 @@ UI, so read-modify-write can still lose an external update.
 `write-enable-policy.md` is a dormant operator conversation draft. It is not in
 the Kustomization, deployed configuration, Hermes Managed Scope, Cron, or runtime
 skills. Existing scheduled workflows remain read-only. Source changes, fixture
-success, and ConfigMap checksums do not activate writes or prove live token
+success, and ConfigMap changes do not activate writes or prove live token
 permissions; activation requires a separately approved and verified runtime
 procedure.
 
@@ -401,10 +401,9 @@ requests or establish production write capability. The existing public TCP/443
 egress policy covers the public Vikunja URL; no private-network rule is added.
 
 Rollback: revert the adapter change, synchronize Hermes, and confirm the
-Deployment has recreated its Pod. The Pod template includes the SHA-256 values
-of the adapter and CLI scripts; every script change must update its matching
-checksum annotation, which forces rollout despite the repository's stable
-ConfigMap names. Do not treat a ConfigMap-only sync as proof that running code
+Deployment has recreated its Pod. Generated ConfigMap names carry a content
+hash, so every script change renames its ConfigMap and forces a rollout without
+a manually maintained annotation. Do not treat a ConfigMap-only sync as proof that running code
 changed. Rollback stops new Vikunja operations but preserves all Vikunja data
 and the 1Password item.
 
@@ -684,9 +683,11 @@ OpenAI-Codex as its primary model. Jobs without their own route pin inherit the
 top-level fallback chain; individually pinned jobs do not. Do not automatically
 select or fall back to GPT-6 Astra or Fable.
 
-The `checksum/hermes-config` Pod-template annotation is the SHA-256 of
-`apps/hermes/config.yaml`; update it with every configuration edit so an Argo
-CD synchronization recreates the Pod and rereads Managed Scope. Because the
+Generated ConfigMaps carry a content-hash name suffix, and kustomize rewrites
+every reference to it. Editing `apps/hermes/config.yaml` therefore renames the
+`hermes-config` ConfigMap, which changes the Pod template so an Argo
+CD synchronization recreates the Pod and rereads Managed Scope; no checksum
+annotation is maintained by hand. Because the
 Deployment uses `Recreate`, synchronization interrupts any in-flight Kanban
 worker; synchronize only when no card is running. After sync, exercise one
 non-destructive delegated task and confirm that the provider accepts Priority

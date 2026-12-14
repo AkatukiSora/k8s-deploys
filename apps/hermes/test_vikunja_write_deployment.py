@@ -2,7 +2,6 @@
 """Offline deployment invariants for the bounded Vikunja write adapter."""
 from __future__ import annotations
 
-import hashlib
 import re
 import subprocess
 import unittest
@@ -37,10 +36,6 @@ def container_block(text: str, name: str) -> str:
     return text[start:end]
 
 
-def checksum(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def render() -> str:
     kubectl = Path("/opt/kubernetes-bin/kubectl")
     result = subprocess.run([str(kubectl), "kustomize", str(ROOT)], cwd=REPO,
@@ -59,15 +54,6 @@ class VikunjaWriteDeploymentTests(unittest.TestCase):
         cls.adapter = ADAPTER.read_text(encoding="utf-8")
         cls.cli = CLI.read_text(encoding="utf-8")
 
-    def assert_checksum(self, key: str, source: Path):
-        expected = checksum(source)
-        pattern = rf"(?m)^\s+{re.escape(key)}:\s+([0-9a-f]{{64}})\s*$"
-        for rendered, text in (("source deployment", self.deployment), ("rendered deployment", self.rendered)):
-            match = re.search(pattern, text)
-            self.assertIsNotNone(match, f"{key} missing from {rendered}")
-            assert match is not None
-            self.assertEqual(match.group(1), expected, f"stale {key} in {rendered}")
-
     def test_only_scoped_paths_changed(self):
         result = subprocess.run(["git", "status", "--short"], cwd=REPO,
                                 check=False, capture_output=True, text=True)
@@ -81,10 +67,6 @@ class VikunjaWriteDeploymentTests(unittest.TestCase):
                 continue
             changed.add(path)
         self.assertLessEqual(changed, ALLOWED_CHANGE_PATHS)
-
-    def test_source_and_rendered_script_checksums_match(self):
-        self.assert_checksum("checksum/hermes-vikunja-adapter", ADAPTER)
-        self.assert_checksum("checksum/hermes-vikunja-tools", CLI)
 
     def test_both_read_only_generated_configmaps_render(self):
         self.assertIn("name: hermes-vikunja-adapter", self.rendered)
