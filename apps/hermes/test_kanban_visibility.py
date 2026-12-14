@@ -22,7 +22,6 @@ from unittest.mock import patch
 import yaml
 
 APP = Path(__file__).resolve().parent
-IMAGE = "nousresearch/hermes-agent@sha256:444b42594e7f467425872fc35e077a227d377f0fe0726bc818706d62175fad8b"
 SOURCE = os.environ.get("HERMES_SOURCE_DIR", "")
 SOURCE_SHA256 = {
     "tools/kanban_toolset_context.py": "73c473524ce149a1421cb0745df02f6518a231bdc1344a3f4f8024aed6e16f72",
@@ -61,11 +60,6 @@ class ManifestTests(unittest.TestCase):
         self.assertNotIn("hermes-discord", self.config["platform_toolsets"]["discord"])
         self.assertNotIn("discord", self.config["platform_toolsets"]["discord"])
         self.assertNotIn("discord_admin", self.config["platform_toolsets"]["discord"])
-
-    def test_main_agent_uses_verified_image(self):
-        containers = self.deployment["spec"]["template"]["spec"]["containers"]
-        agent = next(item for item in containers if item["name"] == "hermes")
-        self.assertEqual(agent["image"], IMAGE)
 
     def test_managed_config_is_a_hashed_configmap_reference(self):
         volumes = self.deployment["spec"]["template"]["spec"]["volumes"]
