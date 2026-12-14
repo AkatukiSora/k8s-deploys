@@ -18,8 +18,9 @@ must review and synchronize its resources before the workload starts.
   1Password-managed `hermes-discord` Secret.
 - Kubernetes API observation is deliberately separate from GitHub access. The
   ServiceAccount remains `automountServiceAccountToken: false`; only the Hermes
-  container receives an explicit short-lived projected token. Pod `fsGroup: 10000`
-  makes that token readable by the non-root Hermes process without exposing it to
+  container receives an explicit short-lived projected token. The projected
+  volume's `defaultMode: 0444` makes that token readable by the non-root Hermes
+  process without exposing it to
   other containers. Its custom ClusterRole is read-only and permits cluster-wide
   observation of workload metadata and ConfigMaps. Pod logs are granted through
   an explicit `pods/log` rule with only `get`; logs and ConfigMaps can contain
