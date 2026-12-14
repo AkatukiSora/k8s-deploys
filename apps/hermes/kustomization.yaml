@@ -21,6 +21,7 @@ resources:
   - onepassworditem-volsync-restic.yaml
   - onepassworditem-proxmox.yaml
   - onepassworditem-firecrawl.yaml
+  - onepassworditem-context7.yaml
   - rbac-k8s-observer.yaml
   - networkpolicy-default-deny.yaml
   - networkpolicy-dns-egress.yaml

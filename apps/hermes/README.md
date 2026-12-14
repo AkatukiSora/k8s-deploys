@@ -580,6 +580,29 @@ Secret; the Hermes container has no Proxmox credential in its environment, and
 - Updating the image is a normal digest-bump PR. Re-check that the release still
   honours `PROXMOX_READ_ONLY` before merging.
 
+## Context7 documentation lookup
+
+`mcp_servers.context7` in `config.yaml` connects Hermes to the hosted
+Context7 MCP server (`https://mcp.context7.com/mcp`). It exposes two read-only
+tools, `resolve-library-id` and `query-docs`, that return current,
+version-specific library documentation. The server is `trust: untrusted` with
+sampling disabled, because the returned text is community-sourced.
+
+The deployed Hermes defers every MCP tool behind `tool_search`; there is no
+per-server switch to keep them always visible. `SOUL.md` therefore tells the
+agent to search for `context7` before concluding the capability is missing.
+
+`onepassworditem-context7.yaml` projects the 1Password item (referenced by ID,
+in the same vault as the other Hermes items) into the Secret `hermes-context7`.
+The item must contain a field named `CONTEXT7_API_KEY`; the API key only raises
+rate limits. The Secret is exposed to the agent container as the environment
+variable of the same name and referenced from the header as
+`${env:CONTEXT7_API_KEY}`, so the key never enters Git. Create the field before
+this change is synchronized: a missing key leaves the whole Pod in
+`CreateContainerConfigError`.
+
+Egress to `mcp.context7.com` uses the existing public-HTTPS policy.
+
 ## PVC backup
 
 `hermes-data` (`/opt/data`: configuration, sessions in `state.db`, skills,

@@ -183,3 +183,14 @@ mcp_servers:
     trust: full
     sampling:
       enabled: false
+  # Hosted Context7 documentation lookup (resolve-library-id, query-docs; both
+  # readOnlyHint). Results are community-sourced text, so keep the server
+  # untrusted and never let it sample. The API key only raises rate limits.
+  context7:
+    url: https://mcp.context7.com/mcp
+    enabled: true
+    trust: untrusted
+    sampling:
+      enabled: false
+    headers:
+      Authorization: "Bearer ${env:CONTEXT7_API_KEY}"
