@@ -1,4 +1,4 @@
-_config_version: 37
+_config_version: 58
 model:
   default: claude-sonnet-5-5
   provider: anthropic
@@ -17,9 +17,12 @@ fallback_providers:
 agent:
   # The main interactive Sonnet session uses Medium; Luna keeps model-specific
   # XHigh effort for Kanban cards and delegated workers explicitly routed to Luna.
+  # Astra 6.3 is the last-resort judgment model and runs at Low effort; the
+  # card must carry enough context for that to suffice.
   reasoning_effort: medium
   reasoning_overrides:
     gpt-6-luna: xhigh
+    gpt-6.3-astra: low
 database:
   journal_mode: wal
 display:
@@ -50,8 +53,9 @@ kanban:
   dispatch_interval_seconds: 30
   failure_limit: 2
   # The planning agent selects an explicit per-card model: Luna for bounded
-  # execution, Sol 6.1 for unresolved decisions. The dispatcher does not
-  # classify cards and otherwise falls back to the Sonnet profile default.
+  # execution, Sol 6.2 for unresolved decisions, and Astra 6.3 (Low) only when
+  # Sol judges the decision too hard. The dispatcher does not classify cards
+  # and otherwise falls back to the Sonnet profile default.
   max_in_progress: 6
   max_in_progress_per_profile: 6
   dispatch_stale_timeout_seconds: 14400
@@ -164,6 +168,10 @@ discord:
 # call from the keyless free tier (web.keyless_rescue, on by default).
 web:
   extract_backend: firecrawl
+# Keep the pre-1.0 chained voice pipeline; new installs default to a live voice
+# engine, which this deployment does not use.
+voice:
+  voice_chat_mode: chained
 # The Pod runs as a non-root user without user namespaces (seccomp), so
 # Chromium's own sandbox cannot start. Hermes only adds --no-sandbox itself for
 # root/Docker/AppArmor hosts, so pass it explicitly. The container's seccomp
