@@ -78,7 +78,6 @@ configMapGenerator:
     files:
       - proxmox/pve-root-ca.pem
 generatorOptions:
-  disableNameSuffixHash: true
   annotations:
     argocd.argoproj.io/sync-wave: "-2"
   labels:
