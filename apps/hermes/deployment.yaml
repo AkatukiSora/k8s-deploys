@@ -446,7 +446,6 @@ spec:
                 secretKeyRef:
                   name: hermes-firecrawl
                   key: FIRECRAWL_API_KEY
-                  optional: true
             - name: HERMES_GITHUB_TOKEN_FILE
               value: /var/run/github-token/token
             - name: HERMES_MANAGED_DIR
