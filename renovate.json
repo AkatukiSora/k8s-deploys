@@ -153,6 +153,17 @@
         "apps/argocd/**"
       ],
       "automerge": false
+    },
+    {
+      "description": "Track the Hermes Agent image by release tag and digest, and keep updates manual because the gateway restarts on rollout. Only stable vX.Y.Z tags qualify; this excludes rc.*, canary.* and -desktop tags and the date-style v2026.* tags, which would otherwise compare as a higher major version.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "nousresearch/hermes-agent"
+      ],
+      "allowedVersions": "/^v\\d{1,2}\\.\\d+\\.\\d+$/",
+      "automerge": false
     }
   ],
   "platformAutomerge": true,
