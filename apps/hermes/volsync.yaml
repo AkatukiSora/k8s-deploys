@@ -15,7 +15,7 @@ spec:
     moverSecurityContext:
       runAsUser: 10000
       runAsGroup: 10000
-    cacheCapacity: 8Gi
+    cacheCapacity: 16Gi
     cacheStorageClassName: ceph-rbd
     pruneIntervalDays: 7
     retain:
