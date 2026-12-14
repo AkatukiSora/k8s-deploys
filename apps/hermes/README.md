@@ -121,7 +121,7 @@ dispatch.
 ## Emergency model fallback (OpenRouter)
 
 The primary chat model remains `claude-sonnet-5-5` (Anthropic), and design
-Kanban cards remain explicitly pinned to `gpt-6.1-sol` (OpenAI-Codex).
+Kanban cards remain explicitly pinned to `gpt-6.2-sol` (OpenAI-Codex).
 The existing Sonnet / Terra chain is preserved; `xiaomi/mimo-v2.5-pro`
 then `z-ai/glm-5.2` are appended as last-resort OpenRouter routes.
 Luna delegation, cron, and auxiliary models are unchanged.
@@ -168,7 +168,7 @@ no longer needed.
 The default interactive parent is Claude Sonnet 5.5 / Anthropic at Medium effort,
 with GPT-6.1 Terra / OpenAI-Codex as its conversation fallback. It owns the user
 conversation and can define the task scope, acceptance criteria,
-and validation. Use a Kanban card routed to GPT-6.1 Sol / OpenAI-Codex when a
+and validation. Use a Kanban card routed to GPT-6.2 Sol / OpenAI-Codex when a
 requirement is ambiguous, an architecture or risk decision is unresolved, or
 failure diagnosis requires judgment. Do not spend Sol on routine implementation
 after that contract is clear; use Luna for specified execution. Escalate to Sol
@@ -184,7 +184,7 @@ at XHigh and Standard processing; `delegation.request_overrides` does not apply
 to that scheduler. Cron jobs without individual route pins inherit the top-level
 fallback chain; individually pinned jobs do not. Kanban cards
 select their model individually: use GPT-6 Luna / OpenAI-Codex for decided
-execution and GPT-6.1 Sol / OpenAI-Codex for unresolved decisions. Kanban workers
+execution and GPT-6.2 Sol / OpenAI-Codex for unresolved decisions. Kanban workers
 run at Standard processing. A card without an explicit model override uses the
 Sonnet / Anthropic profile default, not Luna. The top-level fallback chain
 applies to Kanban CLI workers; an OpenAI-routed card can fall back to Sonnet
@@ -202,12 +202,17 @@ The durable Kanban dispatcher admits at most six concurrent workers, including
 six assigned to the same profile. The planner classifies each card before
 creation: a decision-free, testable execution card uses `gpt-6-luna`; an
 ambiguous requirement, cross-layer architecture decision, unexplained failure,
-or high-risk judgment card uses `gpt-6.1-sol`. Complexity alone does not require
+or high-risk judgment card uses `gpt-6.2-sol`. Complexity alone does not require
 Sol if the contract is already decided. A short card may still require Sol if
 it makes a security or migration decision. Sol separates the dependencies and
 ownership, then creates decision-free Luna implementation cards. Sol also
-reviews high-risk results. `gpt-6-astra` is a human-approved escalation, never
-an automatic Kanban route.
+reviews high-risk results. When Sol concludes that a decision is too hard for
+itself, it writes a self-contained card (background, options considered and
+rejected, constraints, evidence, the decision requested) pinned to
+`gpt-6.3-astra` / `openai-codex`, which runs at Low reasoning effort through
+`agent.reasoning_overrides`. Astra returns a decision only; implementation goes
+to Luna. Astra is never selected by the dispatcher or by a blocked-card retry.
+There is no GPT-6.2 Luna, so execution stays on `gpt-6-luna`.
 
 Set the selected exact `model` and `provider: openai-codex` on *every* card
 when using `kanban_create` (or `--model` / `--provider` via the CLI). Include a
@@ -673,15 +678,16 @@ fall back to GPT-6.1 Terra. An OpenAI-routed Kanban card can fall back to
 Sonnet or Terra when eligible; card model overrides specify the primary route,
 not a Sol-only execution guarantee. Select
 `gpt-6-luna` / `openai-codex` for bounded execution cards and
-`gpt-6.1-sol` / `openai-codex` for unresolved decisions. A card without an
+`gpt-6.2-sol` / `openai-codex` for unresolved decisions. A card without an
 explicit model override uses the Sonnet profile default; it is not implicitly a
 Luna worker. Delegated children default to GPT-6 Luna / XHigh / Priority
 Processing and have an explicit Sonnet fallback. The `compression`,
 `title_generation`, `approval`, and `goal_judge` auxiliary tasks use GPT-6 Luna
 with Claude Haiku 5.5 as their fallback. Cron remains pinned to GPT-6 Luna /
 OpenAI-Codex as its primary model. Jobs without their own route pin inherit the
-top-level fallback chain; individually pinned jobs do not. Do not automatically
-select or fall back to GPT-6 Astra or Fable.
+top-level fallback chain; individually pinned jobs do not. Astra 6.3 is used
+only through an explicit Sol-authored escalation card; never as an automatic
+route or fallback. Do not automatically select or fall back to Fable.
 
 Generated ConfigMaps carry a content-hash name suffix, and kustomize rewrites
 every reference to it. Editing `apps/hermes/config.yaml` therefore renames the
