@@ -164,6 +164,14 @@ discord:
 # call from the keyless free tier (web.keyless_rescue, on by default).
 web:
   extract_backend: firecrawl
+# The Pod runs as a non-root user without user namespaces (seccomp), so
+# Chromium's own sandbox cannot start. Hermes only adds --no-sandbox itself for
+# root/Docker/AppArmor hosts, so pass it explicitly. The container's seccomp
+# profile and non-root user remain the isolation boundary.
+browser:
+  chromium_args:
+    - --no-sandbox
+    - --disable-dev-shm-usage
 # Read-only Proxmox VE troubleshooting. The server runs as a Pod sidecar that
 # alone holds the API token; Hermes reaches it over the Pod loopback. Its tools
 # are deferred behind tool_search. `trust: full` keeps every tool callable
