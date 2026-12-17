@@ -10,7 +10,7 @@ Authentik とネイティブ OIDC 対応アプリを `auth.akatuki-host.com` で
 | ------------------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | `authentik-secret`             | `authentik`  | `AUTHENTIK_SECRET_KEY`                                                                                                                                                                                                                                                       | Authentik app secret                            |
 | `authentik-smtp`               | `authentik`  | `AUTHENTIK_EMAIL__HOST`, `AUTHENTIK_EMAIL__PORT`, `AUTHENTIK_EMAIL__USERNAME`, `AUTHENTIK_EMAIL__PASSWORD`, `AUTHENTIK_EMAIL__USE_TLS`, `AUTHENTIK_EMAIL__FROM`                                                                                                              | Authentik SMTP                                  |
-| `authentik-blueprints-oidc`    | `authentik`  | `PROXMOX_OIDC_CLIENT_SECRET`, `ARGOCD_OIDC_CLIENT_SECRET`, `CODER_OIDC_CLIENT_SECRET`, `IMMICH_OIDC_CLIENT_SECRET`, `GRAFANA_OIDC_CLIENT_SECRET`, `NEXTCLOUD_OIDC_CLIENT_SECRET`, `GITLAB_OIDC_CLIENT_SECRET`, `VIKUNJA_OIDC_CLIENT_SECRET`, `CLOUDFLARE_OIDC_CLIENT_SECRET`, `CLOUDFLARE_SCIM_BASE_URL`, `CLOUDFLARE_SCIM_TOKEN` | Authentik Blueprint OIDC and SCIM provider secrets |
+| `authentik-blueprints-oidc`    | `authentik`  | `PROXMOX_OIDC_CLIENT_SECRET`, `ARGOCD_OIDC_CLIENT_SECRET`, `CODER_OIDC_CLIENT_SECRET`, `IMMICH_OIDC_CLIENT_SECRET`, `GRAFANA_OIDC_CLIENT_SECRET`, `NEXTCLOUD_OIDC_CLIENT_SECRET`, `GITLAB_OIDC_CLIENT_SECRET`, `VIKUNJA_OIDC_CLIENT_SECRET`, `PERSONAL_OS_OIDC_CLIENT_SECRET`, `CLOUDFLARE_OIDC_CLIENT_SECRET`, `CLOUDFLARE_SCIM_BASE_URL`, `CLOUDFLARE_SCIM_TOKEN` | Authentik Blueprint OIDC and SCIM provider secrets |
 | `argocd-oidc-client-secret`    | `argocd`     | `client-secret`                                                                                                                                                                                                                                                              | Argo CD native OIDC client secret               |
 | `coder-oidc-client-secret`     | `coder`      | `client-secret`                                                                                                                                                                                                                                                              | Coder native OIDC client secret                 |
 | `immich-oidc-client-secret`    | `immich`     | `client-secret`                                                                                                                                                                                                                                                              | Immich native OIDC client secret                |
@@ -76,10 +76,15 @@ GRAFANA_OIDC_CLIENT_SECRET
 NEXTCLOUD_OIDC_CLIENT_SECRET
 GITLAB_OIDC_CLIENT_SECRET
 VIKUNJA_OIDC_CLIENT_SECRET
+PERSONAL_OS_OIDC_CLIENT_SECRET
 CLOUDFLARE_OIDC_CLIENT_SECRET
 CLOUDFLARE_SCIM_BASE_URL
 CLOUDFLARE_SCIM_TOKEN
 ```
+
+`PERSONAL_OS_OIDC_CLIENT_SECRET` は Personal OS の confidential OIDC client
+secret である。Personal OS 側の `personal-os-runtime` item にある
+`oidc_client_secret` と同じ値を登録する。値は Git や CI output に保存しない。
 
 `CLOUDFLARE_SCIM_TOKEN` は Cloudflare Dashboard で生成時または再生成時にのみ取得できます。
 値は Git、Terraform state、CI ログへ保存せず、この 1Password item を source of truth として扱います。

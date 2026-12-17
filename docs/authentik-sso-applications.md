@@ -13,6 +13,7 @@
 - Nextcloud
 - Vikunja
 - GitLab
+- Personal OS
 
 除外:
 
@@ -38,13 +39,9 @@ app:<service>:<scope-type>:<scope-name>:<role>
 app:<service>:global:<role>
 ```
 
-現在の IaC では以下の team group を定義しています。
-
-- `team:infra`
-- `team:app-dev`
-- `team:guest`
-
-`team:* -> app:*` のネストは Authentik Blueprint で管理します。
+`team:* -> app:*` の親子関係は Authentik Blueprint で管理します。
+`team:owner` は Personal OS の `app:personal-os:user` も継承します。
+個人へ `app:*` group を直接割り当てず、既存の team assignment を使います。
 
 Legacy group:
 
@@ -64,6 +61,7 @@ OIDC group claims は application ごとに prefix で必ず絞り込みます�
 - `app:proxmox:*` は Proxmox 以外に出しません
 - `app:argocd:*` / `app:coder:*` / `app:immich:*` / `app:grafana:*` / `app:nextcloud:*` / `app:gitlab:*` は各 application だけに出します
 - `app:vikunja:*` は Vikunja 以外に出しません
+- `app:personal-os:*` は Personal OS 以外に出しません
 - `app:cloudflare:*` は Cloudflare Access 以外に出しません
 - `app:*` を全 provider に一律配信しません
 
@@ -227,6 +225,26 @@ Current limitation:
 - Use `GITLAB_OIDC_CLIENT_SECRET` from `authentik-blueprints-oidc` as the canonical stored secret
 - OIDC `groups` claim is scoped to `app:gitlab:*`
 
+### Personal OS
+
+- Application slug is `personal-os`; client ID is `personal-os-web`.
+- Issuer is `https://auth.akatuki-host.com/application/o/personal-os/`.
+- The app requests only the `openid` scope.
+- Redirect URI is `https://personal-os.sora-lab.dev/auth/callback`.
+- The Application binding uses `app:personal-os:user`, inherited by the existing
+  `team:owner` group. This adds login access to the new application for current
+  `team:owner` members without changing other applications' permissions.
+- The application also checks the exact issuer and subject against its
+  configured owner subject. Group membership does not replace that check.
+
+To register the owner subject, an administrator selects their own user in the
+provider's user preview after the Blueprint is applied, verifies the resulting
+`iss` and `sub`, and stores only `sub` in the `owner_subject` field of the
+dedicated Personal OS secret item. Do not substitute a numeric user ID,
+username, or email. After deployment, verify that the real login returns the
+same issuer and subject. Do not copy JWTs, authorization codes, or cookies into
+logs or messages.
+
 ### Cloudflare Access
 
 - Cloudflare Access is treated as an edge access layer, not as the source of app-internal RBAC
@@ -302,12 +320,14 @@ GitLab caveat:
 
 1. Blueprint imports cleanly
 2. All required `team:*` and `app:*` groups exist
-3. Providers exist for Argo CD, Coder, Immich, Grafana, Nextcloud, GitLab
+3. Providers exist for Argo CD, Coder, Immich, Grafana, Nextcloud,
+   GitLab, and Personal OS
 4. Applications are visible in the Authentik catalog
 5. Access bindings are restricted to the intended groups
 6. `iss` matches the provider slug URL
 7. `aud` matches the client ID
-8. `groups` includes only the application's own `app:<service>:*` groups in ID token or userinfo payload
+8. If present, a provider's `groups` mapping exposes only its own
+   `app:<service>:*` groups
 
 ### Cloudflare Access
 

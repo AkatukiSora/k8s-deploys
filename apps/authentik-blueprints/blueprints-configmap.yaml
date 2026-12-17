@@ -184,6 +184,11 @@ data:
         identifiers:
           name: "app:vikunja:team:nkc-ug:member"
 
+      - id: app-personal-os-user-group
+        model: authentik_core.group
+        identifiers:
+          name: "app:personal-os:user"
+
       # ---------------------------------------------------------------------
       # cohort:* groups
       #
@@ -242,6 +247,7 @@ data:
             - !KeyOf app-grafana-global-admin-group
             - !KeyOf app-nextcloud-global-admin-group
             - !KeyOf app-nextcloud-global-group-admin-group
+            - !KeyOf app-personal-os-user-group
             - !KeyOf app-gitlab-global-admin-group
             - !KeyOf app-cloudflare-resource-argocd-access-group
             - !KeyOf app-cloudflare-resource-proxmox-access-group
@@ -856,6 +862,28 @@ data:
             - !Find [authentik_providers_oauth2.scopemapping, [name, "Service email claims"]]
             - !Find [authentik_providers_oauth2.scopemapping, [name, "Cloudflare Access profile claims"]]
 
+      - id: personal-os-provider
+        model: authentik_providers_oauth2.oauth2provider
+        identifiers:
+          name: Personal OS Web OIDC
+        attrs:
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+          client_type: confidential
+          client_id: personal-os-web
+          client_secret: !Env PERSONAL_OS_OIDC_CLIENT_SECRET
+          grant_types:
+            - authorization_code
+          signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+          issuer_mode: per_provider
+          include_claims_in_id_token: true
+          sub_mode: hashed_user_id
+          redirect_uris:
+            - matching_mode: strict
+              url: https://personal-os.sora-lab.dev/auth/callback
+          property_mappings:
+            - !Find [authentik_providers_oauth2.scopemapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+
       - id: cloudflare-access-scim-provider
         model: authentik_providers_scim.scimprovider
         identifiers:
@@ -1025,6 +1053,16 @@ data:
           provider: !Find [authentik_providers_oauth2.oauth2provider, [name, "Vikunja OIDC"]]
           meta_launch_url: https://vikunja.akatuki-host.com
           icon: https://vikunja.io/images/logo.svg
+          open_in_new_tab: true
+
+      - id: personal-os-application
+        model: authentik_core.application
+        identifiers:
+          slug: personal-os
+        attrs:
+          name: Personal OS
+          provider: !Find [authentik_providers_oauth2.oauth2provider, [name, "Personal OS Web OIDC"]]
+          meta_launch_url: https://personal-os.sora-lab.dev
           open_in_new_tab: true
 
       - id: cloudflare-access-application
@@ -1257,6 +1295,13 @@ data:
           order: 1
         attrs:
           group: !Find [authentik_core.group, [name, "app:vikunja:team:nkc-ug:member"]]
+
+      - model: authentik_policies.policybinding
+        identifiers:
+          target: !Find [authentik_core.application, [slug, personal-os]]
+          order: 0
+        attrs:
+          group: !Find [authentik_core.group, [name, "app:personal-os:user"]]
 
       - model: authentik_policies.policybinding
         identifiers:
