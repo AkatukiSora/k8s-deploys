@@ -13,5 +13,7 @@ spec:
     targetRevision: master
     path: apps/personal-os
   syncPolicy:
+    automated:
+      selfHeal: true
     syncOptions:
       - ServerSideApply=true

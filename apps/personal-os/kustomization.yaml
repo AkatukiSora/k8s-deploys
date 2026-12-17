@@ -3,6 +3,9 @@ kind: Kustomization
 namespace: personal-os
 resources:
   - namespace.yaml
+  - network-policies/web.yaml
+  - network-policies/postgres.yaml
+  - network-policies/migration.yaml
   - onepassworditems.yaml
   - migration-config.yaml
   - postgres-objectstore.yaml

@@ -5,10 +5,9 @@ CloudNativePG PostgreSQL cluster で動作します。公開入口は既存
 Cloudflare Tunnel ingress controller、認証は Authentik OIDC です。
 アプリに永続ボリュームはなく、Capture は PostgreSQL に保存します。
 
-このディレクトリには手動 sync の Argo CD Application が含まれます。
-manifest の render や PR 作成は、sync、公開、認証、backup、restore の
-実行を意味しません。必要な値・秘密・運用確認を済ませ、別途承認して
-から sync してください。
+このディレクトリの Argo CD Application は automated sync（`selfHeal` のみ、
+`prune` なし）です。master への merge がそのまま sync になるため、必要な
+値・秘密・Authentik の準備を済ませてから merge してください。
 
 ## 初回 sync 前の準備
 
@@ -67,11 +66,13 @@ Web Deployment には DB migrator Secret を渡しません。
 ## 実行順序と公開経路
 
 Argo CD Application `personal-os` は `master` の
-`apps/personal-os/` を `platform` project で参照します。automated sync と
-resources finalizer は設定していません。sync wave は Namespace と Secret
-references → ObjectStore/Cluster → migration Sync hook → Web/Service →
-Ingress の順です。1Password Operator の Secret 作成は非同期なので、wave
-だけで Secret 準備済みとは判断しないでください。
+`apps/personal-os/` を `platform` project で参照します。sync policy は
+`automated.selfHeal: true` だけで、`prune`、`CreateNamespace`、resources
+finalizer は設定していません。Namespace は manifest で管理します。sync wave は
+Namespace → CiliumNetworkPolicy → Secret references → ObjectStore/Cluster →
+migration Sync hook → Web/Service → Ingress の順です。1Password Operator の
+Secret 作成は非同期なので、wave だけで Secret 準備済みとは判断しないで
+ください。
 
 Web は固定 digest の GHCR image を使います。migration hook は同じ Web
 image の `personal-os migrations export /migrations` で SQL と `atlas.sum`
@@ -92,35 +93,24 @@ TCP 443 を許可します。単独利用者向けの段階1では、既存 poli
 Web または DB が侵害された場合の Capture・資格情報の流出や外部 C2 接続を
 防ぎません。restore DB も同じ制約を持ちます。
 
-### 初回 sync の手順
+### 初回 sync
 
-`cilium-policies` Application は automated sync で、personal-os の
-Namespace が存在しないと personal-os 向け policy を適用できません。
-personal-os Application の sync wave は別 Application の適用を待たないため、
-初回は Namespace だけを先に同期し、policy を確認してから全体を同期します。
+personal-os 自身の CiliumNetworkPolicy 3つは、この Application の
+`network-policies/` に置き、Namespace の直後（wave `-25`）に適用します。
+クラスタは default-deny を enforce しているため、別 Application の
+`cilium-policies` に置くと、Namespace 作成前は適用できず、DB と migration が
+policy なしで起動して失敗します。既存 connector と CNPG operator から
+personal-os への通信許可は、既存 Namespace に属するため `cilium-policies` に
+残します。
 
-1. merge・sync の許可と、Secret・Authentik・B2 の準備を確認する。apps-root が
-   merge 後の revision を取り込み、manual の `personal-os` Application が
-   存在することを確認する。
-2. 許可された初回操作として、`personal-os` の Namespace だけを selective
-   sync する。Web、DB、Ingress、migration は選択しない。Namespace が
-   `Active` であることを確認する。
-3. `cilium-policies` の Namespace 不在による失敗が解消したことを確認する。
-   自動 reconcile が再試行しない場合は、別途許可を得て同 Application を
-   再 sync する。Namespace の二重所有、default-deny の解除、self-heal・prune
-   の緩和で回避しない。
-4. `cilium-policies` が対象 revision で `Synced`/`Healthy` になり、
-   personal-os の3つの policy が存在して `Valid=True` であること、
-   connector と CNPG operator の追加 egress が反映されていることを、
-   selector・port・適用エラーまで含めて確認する。不成立なら停止する。
-5. `personal-os` の全体 manual sync を、hook を含む通常操作で行う。
-   Deployment や Ingress だけの selective sync は使わない（selective sync
-   では migration hook が実行されない）。その後、policy・DB・migration・
-   Web・OIDC・backup の結果を確認する。
+Argo CD は、同じ revision で失敗した automated sync を再試行しません。
+Secret 未準備などで初回 sync が失敗した場合は、原因を直したうえで
+`personal-os` を手動で sync し直します。Deployment や Ingress だけの
+selective sync は使わないでください（selective sync では migration hook が
+実行されません）。
 
 ```bash
-kubectl -n argocd get application personal-os cilium-policies
-kubectl get namespace personal-os
+kubectl -n argocd get application personal-os
 kubectl -n personal-os get ciliumnetworkpolicies
 kubectl -n cnpg-system get ciliumnetworkpolicies
 kubectl -n cloudflare-tunnel-ingress-controller get ciliumnetworkpolicies
