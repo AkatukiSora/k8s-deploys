@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: personal-os-migration-config
+  namespace: personal-os
+  annotations:
+    argocd.argoproj.io/sync-wave: "-20"
+data:
+  atlas.hcl: |
+    env "migration" {
+      url = getenv("PERSONAL_OS_MIGRATOR_DSN")
+
+      migration {
+        dir = "file://migrations"
+      }
+    }

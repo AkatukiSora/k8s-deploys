@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: personal-os-restore-check-sql
+data:
+  verify-atlas.sql: |
+    \set ON_ERROR_STOP on
+    SELECT 1 / CASE WHEN current_database() = 'personal_os' AND EXISTS (
+      SELECT 1 FROM pg_catalog.pg_tables
+      WHERE schemaname = 'public' AND tablename = 'atlas_schema_revisions'
+    ) THEN 1 ELSE 0 END AS atlas_state_exists;
+    SELECT 1 / CASE WHEN EXISTS (
+      SELECT 1 FROM public.atlas_schema_revisions
+    ) THEN 1 ELSE 0 END AS atlas_migration_record_exists;
+  verify-runtime.sql: |
+    \set ON_ERROR_STOP on
+    \getenv capture_id PERSONAL_OS_RESTORE_CAPTURE_ID
+    \getenv capture_body PERSONAL_OS_RESTORE_CAPTURE_BODY
+    SELECT 1 / CASE WHEN EXISTS (
+      SELECT 1 FROM public.captures
+      WHERE id = :'capture_id'::uuid AND body = :'capture_body'
+    ) THEN 1 ELSE 0 END AS synthetic_capture_matches;
+    SELECT 1 / CASE WHEN current_user = 'personal_os_runtime' AND EXISTS (
+      SELECT 1 FROM pg_catalog.pg_roles
+      WHERE rolname = current_user AND rolcanlogin
+        AND NOT rolsuper AND NOT rolcreatedb AND NOT rolcreaterole
+        AND NOT rolreplication AND NOT rolbypassrls AND NOT rolinherit
+    ) AND pg_catalog.has_schema_privilege(current_user, 'public', 'USAGE')
+      AND NOT pg_catalog.has_schema_privilege(current_user, 'public', 'CREATE')
+      AND pg_catalog.has_table_privilege(current_user, 'public.captures', 'SELECT')
+      AND pg_catalog.has_table_privilege(current_user, 'public.captures', 'INSERT')
+      AND NOT pg_catalog.has_table_privilege(current_user, 'public.captures', 'UPDATE')
+      AND NOT pg_catalog.has_table_privilege(current_user, 'public.captures', 'DELETE')
+      AND NOT pg_catalog.has_table_privilege(current_user, 'public.captures', 'TRUNCATE')
+      AND NOT pg_catalog.pg_has_role(current_user, 'personal_os_migrator', 'MEMBER')
+    THEN 1 ELSE 0 END AS runtime_role_is_restricted;

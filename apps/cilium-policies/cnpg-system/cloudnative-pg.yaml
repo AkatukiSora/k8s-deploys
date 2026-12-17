@@ -104,3 +104,23 @@ spec:
     - ports:
       - port: '6443'
         protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: personal-os
+        cnpg.io/cluster: personal-os-postgres
+    toPorts:
+    - ports:
+      - port: '8000'
+        protocol: TCP
+      - port: '5432'
+        protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: personal-os
+        cnpg.io/cluster: personal-os-postgres-restore-check
+    toPorts:
+    - ports:
+      - port: '8000'
+        protocol: TCP
+      - port: '5432'
+        protocol: TCP

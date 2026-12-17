@@ -1,0 +1,104 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: personal-os
+  namespace: personal-os
+  annotations:
+    argocd.argoproj.io/sync-wave: "10"
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: personal-os
+      app.kubernetes.io/component: web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: personal-os
+        app.kubernetes.io/component: web
+      annotations:
+        checksum/config: a2e9ca6fb0642f2d17985468bb8e529684feb38c1179f2fa1d50e7cd42ab0033
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: ghcr.io/akatukisora/personal-os:sha-5b92a6aca44d1580406b4cdc8522b6f228ba52d97f0b4c85c6406e8ba23f7cb7@sha256:716ff8568cc93403beda27bb3853a260812ddcd0253c9531b371b2ee551048a8
+          imagePullPolicy: IfNotPresent
+          command:
+            - /personal-os
+            - serve
+          env:
+            - name: PERSONAL_OS_CONFIG_FILE
+              value: /etc/personal-os/config.json
+            - name: PERSONAL_OS_OWNER_SUBJECT
+              valueFrom:
+                secretKeyRef:
+                  name: personal-os-runtime
+                  key: owner_subject
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            failureThreshold: 24
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /etc/personal-os
+              readOnly: true
+            - name: runtime-secrets
+              mountPath: /run/secrets/runtime
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: config
+          configMap:
+            name: personal-os-config
+        - name: runtime-secrets
+          secret:
+            secretName: personal-os-runtime
+            defaultMode: 288
+            items:
+              - key: database_url
+                path: database_url
+              - key: oidc_client_secret
+                path: oidc_client_secret
+              - key: csrf_key
+                path: csrf_key
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi

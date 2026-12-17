@@ -1,0 +1,21 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: personal-os
+  namespace: personal-os
+  annotations:
+    kubernetes.io/ingress.class: cloudflare-tunnel
+    argocd.argoproj.io/sync-wave: "20"
+spec:
+  ingressClassName: cloudflare-tunnel
+  rules:
+    - host: personal-os.sora-lab.dev
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: personal-os
+                port:
+                  number: 80

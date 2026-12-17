@@ -1,0 +1,18 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: personal-os-postgres-barman-daily
+  namespace: personal-os
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  schedule: "0 0 2 * * *"
+  suspend: false
+  backupOwnerReference: self
+  cluster:
+    name: personal-os-postgres
+  method: plugin
+  target: primary
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io

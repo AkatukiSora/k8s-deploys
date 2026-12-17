@@ -115,3 +115,12 @@ spec:
     - ports:
       - port: '3456'
         protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: personal-os
+        app.kubernetes.io/name: personal-os
+        app.kubernetes.io/component: web
+    toPorts:
+    - ports:
+      - port: '8080'
+        protocol: TCP

@@ -1,0 +1,44 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: personal-os-postgres-restore-check
+  namespace: personal-os
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie@sha256:679102a7e00d72d57b073a35caad0d7254856dc08b939a7b04408171be16baef
+  enableSuperuserAccess: false
+  bootstrap:
+    recovery:
+      source: personal-os-source
+      database: personal_os
+      owner: personal_os_migrator
+  managed:
+    roles:
+      - name: personal_os_runtime
+        ensure: present
+        login: true
+        superuser: false
+        createdb: false
+        createrole: false
+        replication: false
+        bypassrls: false
+        inherit: false
+        inRoles: []
+        passwordSecret:
+          name: personal-os-runtime-db-auth
+  storage:
+    size: 5Gi
+    storageClass: ceph-rbd
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  externalClusters:
+    - name: personal-os-source
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: personal-os-postgres-barman-restore
+          serverName: personal-os-postgres
