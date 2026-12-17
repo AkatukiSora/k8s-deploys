@@ -85,10 +85,46 @@ migration を自動 rollback する down migration はありません。
 Terraform resource はありません。実 DNS、証明書、外部到達、OIDC login
 は確認していません。
 
-Web は Authentik issuer と owner subject の一致を要求します。OIDC/DB の
-Pod egress は必要 port のみですが、外部 issuer への TCP 443 は world 宛て
-です。侵害された Web が任意の外部 HTTPS endpoint へ接続できる残存リスク
-として扱います。
+Web は Authentik issuer と owner subject の一致を要求します。Web から公開
+Authentik issuer へ、DB から B2 へ接続するため、両 Pod は world 宛ての
+TCP 443 を許可します。単独利用者向けの段階1では、既存 policy と同じ単純な
+構成を優先してこれを受容します。TCP 443 の許可は宛先や HTTPS を制限せず、
+Web または DB が侵害された場合の Capture・資格情報の流出や外部 C2 接続を
+防ぎません。restore DB も同じ制約を持ちます。
+
+### 初回 sync の手順
+
+`cilium-policies` Application は automated sync で、personal-os の
+Namespace が存在しないと personal-os 向け policy を適用できません。
+personal-os Application の sync wave は別 Application の適用を待たないため、
+初回は Namespace だけを先に同期し、policy を確認してから全体を同期します。
+
+1. merge・sync の許可と、Secret・Authentik・B2 の準備を確認する。apps-root が
+   merge 後の revision を取り込み、manual の `personal-os` Application が
+   存在することを確認する。
+2. 許可された初回操作として、`personal-os` の Namespace だけを selective
+   sync する。Web、DB、Ingress、migration は選択しない。Namespace が
+   `Active` であることを確認する。
+3. `cilium-policies` の Namespace 不在による失敗が解消したことを確認する。
+   自動 reconcile が再試行しない場合は、別途許可を得て同 Application を
+   再 sync する。Namespace の二重所有、default-deny の解除、self-heal・prune
+   の緩和で回避しない。
+4. `cilium-policies` が対象 revision で `Synced`/`Healthy` になり、
+   personal-os の3つの policy が存在して `Valid=True` であること、
+   connector と CNPG operator の追加 egress が反映されていることを、
+   selector・port・適用エラーまで含めて確認する。不成立なら停止する。
+5. `personal-os` の全体 manual sync を、hook を含む通常操作で行う。
+   Deployment や Ingress だけの selective sync は使わない（selective sync
+   では migration hook が実行されない）。その後、policy・DB・migration・
+   Web・OIDC・backup の結果を確認する。
+
+```bash
+kubectl -n argocd get application personal-os cilium-policies
+kubectl get namespace personal-os
+kubectl -n personal-os get ciliumnetworkpolicies
+kubectl -n cnpg-system get ciliumnetworkpolicies
+kubectl -n cloudflare-tunnel-ingress-controller get ciliumnetworkpolicies
+```
 
 ## PostgreSQL と backup
 
