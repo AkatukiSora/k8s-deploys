@@ -1,0 +1,9 @@
+{
+  "listen_addr": "0.0.0.0:8080",
+  "database_url_file": "/run/secrets/runtime/database_url",
+  "issuer": "https://auth.akatuki-host.com/application/o/personal-os/",
+  "client_id": "personal-os-web",
+  "redirect_url": "https://personal-os.sora-lab.dev/auth/callback",
+  "client_secret_file": "/run/secrets/runtime/oidc_client_secret",
+  "csrf_key_file": "/run/secrets/runtime/csrf_key"
+}

@@ -1,0 +1,26 @@
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: personal-os-postgres-barman-store
+  namespace: personal-os
+  annotations:
+    argocd.argoproj.io/sync-wave: "-10"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  retentionPolicy: 7d
+  configuration:
+    destinationPath: s3://soras-home-k8s-backup/cnpg/personal-os-postgres
+    endpointURL: https://s3.us-west-004.backblazeb2.com
+    s3Credentials:
+      accessKeyId:
+        name: personal-os-postgres-barman-s3
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: personal-os-postgres-barman-s3
+        key: ACCESS_SECRET_KEY
+    wal:
+      compression: gzip
+      maxParallel: 2
+    data:
+      compression: gzip
+      jobs: 2

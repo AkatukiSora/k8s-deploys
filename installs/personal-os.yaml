@@ -1,0 +1,19 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: personal-os
+  namespace: argocd
+spec:
+  destination:
+    namespace: personal-os
+    server: https://kubernetes.default.svc
+  project: platform
+  source:
+    repoURL: https://github.com/AkatukiSora/k8s-deploys.git
+    targetRevision: master
+    path: apps/personal-os
+  syncPolicy:
+    automated:
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

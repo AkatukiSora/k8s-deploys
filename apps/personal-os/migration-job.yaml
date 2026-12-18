@@ -1,0 +1,104 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: personal-os-migrate
+  namespace: personal-os
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: personal-os-migrate
+        app.kubernetes.io/component: migration
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: export-migrations
+          image: ghcr.io/akatukisora/personal-os:sha-5b92a6aca44d1580406b4cdc8522b6f228ba52d97f0b4c85c6406e8ba23f7cb7@sha256:716ff8568cc93403beda27bb3853a260812ddcd0253c9531b371b2ee551048a8
+          imagePullPolicy: IfNotPresent
+          command:
+            - /personal-os
+            - migrations
+            - export
+            - /migrations
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: migrations
+              mountPath: /migrations
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      containers:
+        - name: atlas
+          image: arigaio/atlas:1.4.0-community-distroless@sha256:972b99f8a90fd513d8a1ed97e525ea59702e41e40be260c315ad5892fac46706
+          imagePullPolicy: IfNotPresent
+          command:
+            - /atlas
+          args:
+            - migrate
+            - apply
+            - --env
+            - migration
+          workingDir: /
+          env:
+            - name: PERSONAL_OS_MIGRATOR_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: personal-os-postgres-app
+                  key: uri
+            - name: HOME
+              value: /tmp
+            - name: TMPDIR
+              value: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: migrations
+              mountPath: /migrations
+            - name: atlas-config
+              mountPath: /atlas.hcl
+              subPath: atlas.hcl
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: migrations
+          emptyDir: {}
+        - name: atlas-config
+          configMap:
+            name: personal-os-migration-config
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi
