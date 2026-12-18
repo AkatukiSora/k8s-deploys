@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: google-oauth-broker-oci
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: repository
+type: Opaque
+stringData:
+  name: google-oauth-broker
+  type: helm
+  url: ghcr.io/akatukisora/charts
+  enableOCI: "true"

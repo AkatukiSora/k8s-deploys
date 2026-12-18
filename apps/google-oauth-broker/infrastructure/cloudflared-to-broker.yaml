@@ -1,0 +1,19 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-cloudflared-to-google-oauth-broker
+  namespace: cloudflare-tunnel-ingress-controller
+spec:
+  endpointSelector:
+    matchLabels:
+      "k8s:app": controlled-cloudflared-connector
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            "k8s:io.kubernetes.pod.namespace": hermes
+            "k8s:app.kubernetes.io/name": google-oauth-broker
+            "k8s:app.kubernetes.io/instance": google-oauth-broker
+      toPorts:
+        - ports:
+            - port: "8794"
+              protocol: TCP
