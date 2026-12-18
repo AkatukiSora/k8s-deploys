@@ -12,10 +12,8 @@ Cloudflare Tunnel ingress controller、認証は Authentik OIDC です。
 ## 初回 sync 前の準備
 
 1Password Operator の既存 vault に以下の item を作成し、manifest の
-`spec.itemPath` の item を参照します。`personal-os-runtime` と
-`personal-os-runtime-db-auth` は item ID、`personal-os-postgres-barman-s3` は
-item title で参照します。形式は
-`vaults/<vault-id>/items/<item-id または item-title>` です。秘密値は Git に保存しません。
+`spec.itemPath` の item ID で参照します。形式は
+`vaults/<vault-id>/items/<item-id>` です。秘密値は Git に保存しません。
 
 - `personal-os-runtime`: `database_url`, `oidc_client_secret`, `csrf_key`,
   `owner_subject`
