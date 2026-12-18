@@ -6,7 +6,7 @@
   "redirect_url": "https://personal-os.sora-lab.dev/auth/callback",
   "client_secret_file": "/run/secrets/runtime/oidc_client_secret",
   "csrf_key_file": "/run/secrets/runtime/csrf_key",
-  "google_calendar_enabled": true,
+  "google_calendar_enabled": false,
   "google_oauth_client_file": "/run/secrets/runtime/google_oauth_client",
   "google_token_keyring_file": "/run/secrets/runtime/google_token_keyring",
   "google_redirect_url": "https://personal-os.sora-lab.dev/settings/sources/google/callback"
