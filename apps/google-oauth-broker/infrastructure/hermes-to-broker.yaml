@@ -1,0 +1,20 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-hermes-to-google-oauth-broker
+  namespace: hermes
+spec:
+  endpointSelector:
+    matchLabels:
+      "k8s:app.kubernetes.io/name": hermes
+      "k8s:app.kubernetes.io/instance": hermes
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            "k8s:io.kubernetes.pod.namespace": hermes
+            "k8s:app.kubernetes.io/name": google-oauth-broker
+            "k8s:app.kubernetes.io/instance": google-oauth-broker
+      toPorts:
+        - ports:
+            - port: "8792"
+              protocol: TCP
