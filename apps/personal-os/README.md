@@ -95,20 +95,28 @@ Job と CNPG には渡しません。OnePasswordItem の既存 `itemPath` は変
    connector のログが callback の `code` / `state` query を記録しないことを確認し、
    確認できない場合は接続しません。
 
-5. 有効化後は本人が Web にログインし、Google の
-   `https://www.googleapis.com/auth/calendar.readonly` scope に同意して Calendar と
-   timezone を選択します。接続成功だけでは予定を取り込まず、本人が対象を選び再開
-   した後に定期取得します。
+5. 有効化後は本人が Web にログインし、予定ソースから Google Calendar を追加して、
+   `https://www.googleapis.com/auth/calendar.readonly` scope に同意します。
+6. 取得済みの Calendar 一覧から対象を選び、各ページの選択を保存します。
+   次の予定画面で表示 timezone（IANA 名）を選択して保存します。timezone は本人の
+   runtime 設定であり、Git の `config.json` には固定しません。
+7. 予定ソース画面で「予定取込を開始」を選びます。接続だけでは取得を開始せず、
+   Calendar と表示 timezone の設定後に本人が明示的に開始します。
+8. 「次の予定」画面で最新の取得試行・最後に成功した取得、予定ごとの最終確認時刻と
+   状態を確認します。取得成功時刻が5分を超える、未確認・部分完了・打切りの表示が
+   ある場合、予定が最新とは限らないため画面の取得状態を確認してください。
 
 Google の OAuth client JSON と鍵の field が無い状態で `google_calendar_enabled`
-を `true` にしないでください。値を出力せず、Secret 同期の完了だけを確認します。
+を `true` にしないでください。有効化時にどちらかの file が無い、または内容・権限が
+不正な場合、config の読込に失敗し Web process は起動しません。値を出力せず、Secret
+同期の完了だけを確認します。
 
 ### Rollback
 
-Google 接続後の影響を止める場合は、まず `google_calendar_enabled: false` に戻す
-review 済み設定変更を適用します。アプリ更新に問題があれば、旧 image と旧 config
-を一緒に戻す Git revert を行います。加算済み migration の down migration は実行
-せず、Secret field も全削除しません。Capture と新しい DB table は保持します。
+この有効化 PR を revert すると `google_calendar_enabled` が `false` に戻り、
+Calendar の取込処理は停止します。revert では Google 用 Secret field、DB migration、
+保存済みの暗号化 credential は削除されず、Google 側の同意も撤回されません。
+資格情報の削除や Google 側のアクセス撤回は、この revert とは別の操作として扱います。
 
 ---
 
