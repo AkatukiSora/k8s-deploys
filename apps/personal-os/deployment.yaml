@@ -19,7 +19,7 @@ spec:
         app.kubernetes.io/name: personal-os
         app.kubernetes.io/component: web
       annotations:
-        checksum/config: a2e9ca6fb0642f2d17985468bb8e529684feb38c1179f2fa1d50e7cd42ab0033
+        checksum/config: 87161f9fc7b532d5e11508a688ca4c8f7a76f8c5af19fee5d540bd9ad44fe16a
     spec:
       automountServiceAccountToken: false
       securityContext:
@@ -31,7 +31,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: web
-          image: ghcr.io/akatukisora/personal-os:sha-5b92a6aca44d1580406b4cdc8522b6f228ba52d97f0b4c85c6406e8ba23f7cb7@sha256:716ff8568cc93403beda27bb3853a260812ddcd0253c9531b371b2ee551048a8
+          image: ghcr.io/akatukisora/personal-os:sha-5ded33aa26a7fc48fcdac5b1360e56de62862ed6b8743a8aa6cd2c94d22612f1@sha256:c4fab138872d8728544f99ede8ef21f7f76107e2e123df34108fcfd3eb6e472c
           imagePullPolicy: IfNotPresent
           command:
             - /personal-os
@@ -88,16 +88,26 @@ spec:
           configMap:
             name: personal-os-config
         - name: runtime-secrets
-          secret:
-            secretName: personal-os-runtime
+          projected:
             defaultMode: 288
-            items:
-              - key: database_url
-                path: database_url
-              - key: oidc_client_secret
-                path: oidc_client_secret
-              - key: csrf_key
-                path: csrf_key
+            sources:
+              - secret:
+                  name: personal-os-runtime
+                  items:
+                    - key: database_url
+                      path: database_url
+                    - key: oidc_client_secret
+                      path: oidc_client_secret
+                    - key: csrf_key
+                      path: csrf_key
+              - secret:
+                  name: personal-os-runtime
+                  optional: true
+                  items:
+                    - key: google_oauth_client
+                      path: google_oauth_client
+                    - key: google_token_keyring
+                      path: google_token_keyring
         - name: tmp
           emptyDir:
             medium: Memory

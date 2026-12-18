@@ -27,7 +27,7 @@ spec:
           type: RuntimeDefault
       initContainers:
         - name: export-migrations
-          image: ghcr.io/akatukisora/personal-os:sha-5b92a6aca44d1580406b4cdc8522b6f228ba52d97f0b4c85c6406e8ba23f7cb7@sha256:716ff8568cc93403beda27bb3853a260812ddcd0253c9531b371b2ee551048a8
+          image: ghcr.io/akatukisora/personal-os:sha-5ded33aa26a7fc48fcdac5b1360e56de62862ed6b8743a8aa6cd2c94d22612f1@sha256:c4fab138872d8728544f99ede8ef21f7f76107e2e123df34108fcfd3eb6e472c
           imagePullPolicy: IfNotPresent
           command:
             - /personal-os

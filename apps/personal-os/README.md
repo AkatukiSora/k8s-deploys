@@ -6,8 +6,9 @@ Cloudflare Tunnel ingress controller、認証は Authentik OIDC です。
 アプリに永続ボリュームはなく、Capture は PostgreSQL に保存します。
 
 このディレクトリの Argo CD Application は automated sync（`selfHeal` のみ、
-`prune` なし）です。master への merge がそのまま sync になるため、必要な
-値・秘密・Authentik の準備を済ませてから merge してください。
+`prune` なし）です。master への merge が desired state の適用を開始します。
+既存 runtime Secret と Authentik の準備は merge 前に必要です。段階2の Google 用
+2 field は disabled のまま配備でき、Calendar を有効にする前に追加します。
 
 ## 初回 sync 前の準備
 
@@ -16,7 +17,8 @@ Cloudflare Tunnel ingress controller、認証は Authentik OIDC です。
 `vaults/<vault-id>/items/<item-id>` です。秘密値は Git に保存しません。
 
 - `personal-os-runtime`: `database_url`, `oidc_client_secret`, `csrf_key`,
-  `owner_subject`
+  `owner_subject`; Google 用の `google_oauth_client`, `google_token_keyring` は
+  Google Calendar を有効にする前に追加
 - `personal-os-runtime-db-auth`: Basic Auth の
   `username=personal_os_runtime`, `password`。OnePasswordItem は
   `kubernetes.io/basic-auth` を指定
@@ -50,6 +52,65 @@ Authentik 用の既存 item `authentik-blueprints-oidc` に
 OnePasswordItem から作られる `personal-os-postgres-app` Secret は CNPG が
 管理し、migration Job の Atlas container だけが `uri` key を参照します。
 Web Deployment には DB migrator Secret を渡しません。
+
+## 段階2: Google Calendar の有効化
+
+段階2の Web image は既存の Authentik OIDC と Capture 機能を維持し、加算 migration
+で Calendar 用のテーブルを追加します。Sync wave `0` の migration hook が新しい
+Web image から SQL を出力して適用し、その後 wave `10` の Web Deployment が更新
+されます。Atlas image と migration 用 DSN は既存のままです。down migration はありません。
+
+Google 用設定は `google_calendar_enabled: false` で配備します。Web の
+`runtime-secrets` volume は既存3 key を必須 projection、新しい2 key を
+`optional: true` の projection として同じ 1Password Secret から読みます。両方の
+projection は `defaultMode: 288`（0440）です。新しい field がまだ無くても Pod の
+volume 作成は失敗せず、アプリも disabled のまま資格情報を読みません。既存3 key
+は引き続き必須です。Google 用 key は Web Deployment だけに mount し、migration
+Job と CNPG には渡しません。OnePasswordItem の既存 `itemPath` は変更しません。
+
+### 有効化前の準備
+
+1. 専用 Google Cloud project で Calendar API を有効化し、Web application OAuth
+   client を作成します。認可済み redirect URI は次の値と完全一致させます。
+
+   `https://personal-os.sora-lab.dev/settings/sources/google/callback`
+
+2. Google から取得した Web client JSON 全文を、既存 `personal-os-runtime` item の
+   `google_oauth_client` field に保存します。`web.client_id` と `web.client_secret`
+   を含むファイルをそのまま保存し、内容を Git やチャットへ貼り付けません。
+
+3. 32-byte の独立鍵を信頼できる端末で生成します（例: `openssl rand -hex 32`）。
+   次の形式で keyring JSON を作り、同じ item の `google_token_keyring` field に
+   保存します。例の値は実鍵ではなく形式例です。
+
+   ```json
+   {"active_key_id":"calendar-v1","keys":{"calendar-v1":"<64桁のランダムhex>"}}
+   ```
+
+4. 配備差分の merge 後、Argo CD の migration 成功と Web の正常起動を確認し、
+   既存 OIDC login と Capture の保存・再表示を確認します。Google 用 Secret field が
+   同期済みで、本人が専用 Google client から Personal OS へ Calendar を定期読取し
+   保存することに同意した後、別途 review を経た config 変更で
+   `google_calendar_enabled` を `true` にします。実接続前に Cloudflare edge と tunnel
+   connector のログが callback の `code` / `state` query を記録しないことを確認し、
+   確認できない場合は接続しません。
+
+5. 有効化後は本人が Web にログインし、Google の
+   `https://www.googleapis.com/auth/calendar.readonly` scope に同意して Calendar と
+   timezone を選択します。接続成功だけでは予定を取り込まず、本人が対象を選び再開
+   した後に定期取得します。
+
+Google の OAuth client JSON と鍵の field が無い状態で `google_calendar_enabled`
+を `true` にしないでください。値を出力せず、Secret 同期の完了だけを確認します。
+
+### Rollback
+
+Google 接続後の影響を止める場合は、まず `google_calendar_enabled: false` に戻す
+review 済み設定変更を適用します。アプリ更新に問題があれば、旧 image と旧 config
+を一緒に戻す Git revert を行います。加算済み migration の down migration は実行
+せず、Secret field も全削除しません。Capture と新しい DB table は保持します。
+
+---
 
 ### restore drill 用 item
 
