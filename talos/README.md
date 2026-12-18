@@ -98,6 +98,43 @@ https://factory.talos.dev/image/ce4c980550dd2ab1b17bbf2b08801c7eb59418eafe8f2798
 
 Proxmox VM設定でもQEMU Guest Agentを有効にする。VirtIO NIC・ディスクはTalosが自動検出するため、追加の`virtio_*`カーネルモジュール指定は不要である。
 
+## ディスク暗号化
+
+`patches/common.yaml`の`VolumeConfig`は、`STATE`と`EPHEMERAL`をLUKS2で暗号化する。鍵はノードのTPMにシールし（`tpm: {}`、PCR 7）、`EPHEMERAL`は`lockToState`で`STATE`に束縛する。AES-NI（`x86-64-v2-AES`以上）のCPUではdm-cryptのCPU負荷は小さい。
+
+この構成が防ぐのは、ディスクイメージ単体の持ち出し・流出である。vTPMの状態（`tpmstate0`）はディスクと同じCeph RBDに置かれるため、Cephの管理者権限を持つ攻撃者には効かない。外部鍵サーバ（KMS）は運用対象が増えるため採用していない。
+
+TPM鍵を失った場合（vTPM状態の喪失など）は復号できない。データは復旧せず、ノードをSecretごと作り直す。
+
+既存ボリュームは暗号化されない。空のパーティションだけが暗号化されるため、ノードを1台ずつ次の手順で移行する。
+
+前提:
+
+- Secure Bootが有効で、`talosctl -n <ip> get securitystate`が`secureBoot: true`であること。無効のままではPCR 7へのシールは意味を持たない。
+- etcdスナップショットを取得済みで、`secret.yaml`が1Passwordに保管されていること。
+- 移行前に、etcdのfsync時間の基準値を記録すること。移行後に大きく悪化していないことを確認する。
+
+Worker（`w4`から順に）:
+
+```bash
+mise run talos-generate -- <node>
+kubectl cordon <node> && kubectl drain <node> --ignore-daemonsets --delete-emptydir-data
+talosctl -n <ip> reset --system-labels-to-wipe STATE --system-labels-to-wipe EPHEMERAL --reboot
+# メンテナンスモードに入ったら
+talosctl apply-config --insecure -n <ip> -f talos/generated/<node>.yaml
+kubectl uncordon <node>
+```
+
+Control Plane（`c3`、`c2`、`c1`の順）は、Workerと同じ手順を1台ずつ実行する。`reset`はetcdメンバーを自動で離脱させる。1台ごとに`talosctl -n <ip> etcd status`で3メンバーがそろい、`kubectl get nodes`で全ノードがReadyになってから次に進む。常に3台中2台以上のquorumを保つ。
+
+確認:
+
+```bash
+talosctl -n <ip> get volumestatus
+```
+
+`STATE`と`EPHEMERAL`の暗号化プロバイダが`luks2`であること。
+
 ## Render
 
 1Passwordからダウンロードした同一クラスタの`secrets.yaml`をGit除外済みの`talos/secrets/secret.yaml`またはリポジトリ外へ置く。従来の`talos/secrets/secrets.yaml`もGit除外されるが、新規の配置には使用しない。
