@@ -56,12 +56,6 @@ configMapGenerator:
   - name: hermes-vikunja-tools
     files:
       - vikunja-tasks=vikunja-tools/vikunja-tasks
-  - name: hermes-google-oauth-broker
-    files:
-      - google-oauth-broker/server.py
-    options:
-      labels:
-        app.kubernetes.io/component: google-read-adapter
   - name: hermes-google-oauth-tools
     files:
       - google-secretary-auth=google-oauth-tools/google-secretary-auth
