@@ -22,12 +22,22 @@ import yaml
 
 SELF_REPO = "AkatukiSora/k8s-deploys"
 YAML_SUFFIXES = {".yaml", ".yml"}
+OCI_REPO_URL = re.compile(
+    r"(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\[[0-9A-Fa-f:]+\])"
+    r"(?::\d+)?(?:/[^\s?#]*)?"
+)
+URL_IN_ERROR = re.compile(
+    r"(?i)\b(?:[a-z][a-z0-9+.-]*://[^\s]+|"
+    r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d+)?/[^\s]+|"
+    r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d+)?\?[^\s]+)"
+)
 
 
 def run(cmd: list[str], cwd: Path | None = None) -> str:
     result = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
     if result.returncode != 0:
-        raise RuntimeError(f"{' '.join(cmd)}\n{result.stderr.strip()}")
+        details = f"{' '.join(cmd)}\n{result.stderr.strip()}"
+        raise RuntimeError(URL_IN_ERROR.sub("<redacted-url>", details))
     return result.stdout
 
 
@@ -86,6 +96,8 @@ def render_application(app: dict, root: Path, work: Path) -> str:
         if "chart" in source:
             if url.startswith("oci://"):
                 outputs.append(render_helm(f"{url.rstrip('/')}/{source['chart']}", release, namespace, values, ["--version", revision]))
+            elif OCI_REPO_URL.fullmatch(url):
+                outputs.append(render_helm(f"oci://{url.rstrip('/')}/{source['chart']}", release, namespace, values, [f"--version={revision}"]))
             else:
                 outputs.append(render_helm(source["chart"], release, namespace, values, ["--repo", url, "--version", revision]))
         elif "path" in source:
