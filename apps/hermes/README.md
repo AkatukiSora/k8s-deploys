@@ -321,7 +321,7 @@ Gmail writes are not supported.
 
 After the new broker is deployed, `google-secretary-auth status` and `start` use
 the internal Service at
-`http://google-oauth-broker.hermes.svc.cluster.local:8792`. `start` returns a
+`http://google-oauth-broker-internal.hermes.svc.cluster.local:8792`. `start` returns a
 browser authorization URL. Complete consent in the browser and let Google
 redirect to the broker's HTTPS callback; do not paste callback URLs or
 authorization codes into chat or a command. The CLI no longer has an `exchange`

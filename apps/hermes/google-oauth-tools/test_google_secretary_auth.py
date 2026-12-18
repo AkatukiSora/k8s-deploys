@@ -129,6 +129,17 @@ def run_cli(base_url: str, *arguments: str) -> tuple[str, str]:
 
 
 class GoogleSecretaryCliTests(unittest.TestCase):
+    def test_default_broker_url_matches_rendered_service_contract(self):
+        contract = json.loads((MODULE_PATH.parent / "broker-service-contract.json").read_text(encoding="utf-8"))
+        service = contract["service"]
+        expected_url = f"http://{service['name']}.{contract['namespace']}.svc.cluster.local:{service['port']}"
+
+        self.assertEqual(contract["chartVersion"], "0.1.0")
+        self.assertEqual(service["kind"], "Service")
+        self.assertEqual(service["name"], "google-oauth-broker-internal")
+        self.assertEqual(service["port"], 8792)
+        self.assertEqual(cli.BROKER_URL, expected_url)
+
     def test_google_reads_use_http_transport_and_keep_existing_limits_and_output(self):
         with fake_server() as base_url:
             output, error = run_cli(base_url, "calendar-list")
