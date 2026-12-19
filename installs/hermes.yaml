@@ -8,11 +8,21 @@ spec:
     namespace: hermes
     server: https://kubernetes.default.svc
   project: platform
-  source:
-    path: apps/hermes
-    repoURL: https://github.com/AkatukiSora/k8s-deploys.git
-    targetRevision: master
+  sources:
+    - repoURL: https://github.com/AkatukiSora/k8s-deploys.git
+      targetRevision: master
+      path: apps/hermes
+      ref: repo
+  ignoreDifferences:
+    - group: ""
+      kind: Secret
+      name: google-oauth-broker-state
+      namespace: hermes
+      jsonPointers:
+        - /data
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
+    syncOptions:
+      - RespectIgnoreDifferences=true
