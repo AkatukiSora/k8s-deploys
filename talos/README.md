@@ -118,22 +118,23 @@ Worker（`w4`から順に）:
 
 ```bash
 mise run talos-generate -- <node>
-kubectl cordon <node> && kubectl drain <node> --ignore-daemonsets --delete-emptydir-data
 talosctl -n <ip> reset --system-labels-to-wipe STATE --system-labels-to-wipe EPHEMERAL --reboot
 # メンテナンスモードに入ったら
 talosctl apply-config --insecure -n <ip> -f talos/generated/<node>.yaml
-kubectl uncordon <node>
+kubectl get nodes -w
 ```
+
+`reset`は既定（`--graceful=true`）でノードのcordon・drainとetcdメンバーの離脱を行うため、事前の`kubectl drain`は不要である。ノードがReadyに戻ったあと、cordonが残っていれば`kubectl uncordon <node>`を実行する。
 
 Control Plane（`c3`、`c2`、`c1`の順）は、Workerと同じ手順を1台ずつ実行する。`reset`はetcdメンバーを自動で離脱させる。1台ごとに`talosctl -n <ip> etcd status`で3メンバーがそろい、`kubectl get nodes`で全ノードがReadyになってから次に進む。常に3台中2台以上のquorumを保つ。
 
 確認:
 
 ```bash
-talosctl -n <ip> get volumestatus
+talosctl -n <ip> get discoveredvolumes | grep -E 'sda[34]'
 ```
 
-`STATE`と`EPHEMERAL`の暗号化プロバイダが`luks2`であること。
+`STATE`（`sda3`）と`EPHEMERAL`（`sda4`）のパーティションが`luks`であること。`get volumestatus`の既定の表には暗号化の列がないため、`EPHEMERAL`の詳細（`-o yaml`の`encryptionProvider: luks2`）で補足確認してもよい。移行後は`talosctl -n <ip> reboot --mode powercycle`で再起動し、手動操作なしにReadyへ戻ること（TPMによる自動復号）も確認する。
 
 ## Render
 
