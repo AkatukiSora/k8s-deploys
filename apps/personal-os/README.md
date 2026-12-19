@@ -118,6 +118,60 @@ Calendar の取込処理は停止します。revert では Google 用 Secret fie
 保存済みの暗号化 credential は削除されず、Google 側の同意も撤回されません。
 資格情報の削除や Google 側のアクセス撤回は、この revert とは別の操作として扱います。
 
+## 段階3: 準備・出発時刻の逆算と運用ログ
+
+Web image を、準備・出発時刻の逆算と構造化ログを含む build に更新します。変わる
+のは Web Deployment と migration Job の image 参照（同じ tag と digest）だけです。
+`config.json`、Secret の field、環境変数、権限、NetworkPolicy は変更しません。
+`google_calendar_enabled` は `true` のままで、Google 用 Secret の mount も既存の
+ままです。
+
+### 加算 migration と実行順序
+
+この image は加算のみの migration を2本含みます。
+
+- `202612180002_create_planning_storage.sql`: 準備・余裕・移動時間、経路、予定ごとの
+  上書き、設定履歴の表
+- `202612190001_add_planning_origin_and_changes.sql`: 出発地の列と、予定変更の通知
+  の表
+
+新しい表の `SELECT`/`INSERT`/`UPDATE`/`DELETE` は各 migration が
+`personal_os_runtime` に付与するため、`postgres-cluster.yaml` の role 定義は
+変更しません。`captures` の権限も変わりません。
+
+sync wave `0` の migration hook が先に完了し、その後に wave `10` の Web が更新
+されます。Web は起動時に、runtime role の既存権限で必要な表・列・singleton 行が
+あることを確認します（`SELECT ... LIMIT 0` のみで DDL は実行せず、migration の
+履歴表は読みません）。不足があると Web は起動しません。migration hook が失敗
+すると sync が失敗し、後続 wave の Deployment は更新されないため旧 Pod が動き
+続けます。一方、hook が成功した後に新しい Web が起動に失敗した場合は、Deployment
+が `Recreate` のため旧 Pod は既に停止しており、Web は復旧するまで停止します。
+
+### 運用ログ
+
+Web は 1 行 1 イベントの JSON を stdout に出力します。level は任意の環境変数
+`PERSONAL_OS_LOG_LEVEL`（`debug`、`info`、`warn`、`error`。未設定は `info`、
+それ以外の値は起動失敗）で変えられます。この配備では設定せず、既定の `info`
+を使います。起動時には `startup.started`、`config.validated`、`db.connected`、
+`db.schema_checked` が順に出力されます。
+
+### merge 後の確認
+
+1. `personal-os-migrate` Job が成功し、Web Deployment の rollout が完了している。
+2. Web のログに `db.schema_checked` があり、`startup.failed` がない。
+3. 既存の OIDC login、Capture の保存・再表示、予定ソース画面の取得状態が従来
+   どおり表示される。
+
+### Rollback
+
+この PR を revert すると、Web と migration Job の image が段階2 のものに戻ります。
+加算 migration、新しい表・列、保存済みの設定と暗号化 credential は削除されません
+（down migration はありません）。段階2 の image は新しい表を参照しないため、
+そのまま動作する見込みです。ただし、新しい revision が適用済みの DB に対して
+段階2 の migration directory で hook を再実行した結果は、実環境では未確認です。
+DB を段階3 以前の状態へ戻す場合は、復元 drill とは別の保守変更として独立した
+承認を得て行います。
+
 ---
 
 ### restore drill 用 item
@@ -189,8 +243,9 @@ kubectl -n cloudflare-tunnel-ingress-controller get ciliumnetworkpolicies
 
 専用 CNPG cluster `personal-os-postgres` は1 instance、`ceph-rbd` 5Gi
 です。`personal_os_migrator` が Atlas migration と schema を所有し、
-`personal_os_runtime` は `captures` の SELECT/INSERT のみを持ちます。
-Web Pod から CNPG `*-app` Secret、migration Job、CNPG operator の管理
+`personal_os_runtime` は DDL 権限を持たず、`captures` は SELECT/INSERT のみ、
+Calendar と予定の準備に使う表は各 migration が付与した SELECT/INSERT/UPDATE/DELETE
+のみを持ちます。Web Pod から CNPG `*-app` Secret、migration Job、CNPG operator の管理
 API へアクセスできません。
 
 Barman Cloud plugin は既存 B2 bucket の専用 prefix に WAL と base backup
