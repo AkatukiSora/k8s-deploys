@@ -310,43 +310,55 @@ To restore reviewed approvals, revert this change through Git and synchronize.
 
 ## Google OAuth broker
 
-The Google OAuth broker sidecar establishes a least-privilege, durable OAuth
-grant for the secretary workflow. Its `hermes-google-oauth-client`
-1Password item supplies `clientId` and `clientSecret` only to the broker as
-read-only files; Hermes and every other sidecar do not mount that Secret. A
-Desktop OAuth client JSON download is not required: the broker uses those two
-fields with Google's fixed authorization and token endpoints.
+The new Go broker owns the active OAuth grant. Its runtime state is held in
+`google-oauth-broker-state`, a separate Kubernetes Secret, and its fixed client
+credentials come from the `hermes-google-oauth-client` 1Password item. Hermes
+does not mount either Secret. During migration, the legacy Python sidecar keeps
+its previous grant on the `hermes-google-secretary-data` PVC for rollback; that
+PVC and the existing client item remain until separately approved for removal.
+The broker requests only `gmail.readonly` and `calendar.readonly`; Calendar and
+Gmail writes are not supported.
 
-The broker persists only its PKCE transaction state and OAuth token on the
-dedicated `hermes-google-secretary-data` PVC, mounted solely into the broker
-and its state-preparation init container. The shared Hermes PVC does not mount
-this OAuth state. It requests exactly the broad `gmail.readonly` and
-`calendar.readonly` scopes; changing from the previous Calendar grant requires
-reauthorization. It cannot send, modify, archive, label, or delete Gmail, and
-it exposes no Calendar write or pagination operation.
+After the new broker is deployed, `google-secretary-auth status` and `start` use
+the internal Service at
+`http://google-oauth-broker-internal.hermes.svc.cluster.local:8792`. `start` returns a
+browser authorization URL. Complete consent in the browser and let Google
+redirect to the broker's HTTPS callback; do not paste callback URLs or
+authorization codes into chat or a command. The CLI no longer has an `exchange`
+command.
 
-The read-only `/opt/hermes-tools/google-secretary-auth` client is tokenless: it
-calls only the loopback broker and accepts no credential, token, URL, method, or
-payload override. Its fixed operations are `calendar-list`, `calendar-events`
-(with optional `--start`/`--end` and `--limit` 1–20), `gmail-list` (query and
-limit 1–20), and `gmail-get` (validated message ID). Calendar events return
-minimal scheduling fields. Gmail list returns bounded metadata/snippets; Gmail
-get returns text/plain content, falling back to HTML stripped to text, with a
-16 KiB body cap. The broker owns token refresh and all Google API requests.
+`calendar-list`, `calendar-events`, `gmail-list`, and `gmail-get` request an
+access token from `POST /oauth/access-token` and then call only the fixed Google
+Calendar/Gmail read APIs. The token remains in process memory for the request:
+it is not written to a file, printed by the CLI, or included in client logs. A
+Google API `401` triggers one broker request with `force_refresh=true` and one
+retry; other failures are not retried. Calendar events and Gmail lists accept
+limits from 1–20. Calendar event timestamps must be timezone-aware ISO 8601
+values; no date-window restriction is applied. Calendar and event output
+retains the existing filtered fields. Gmail list returns bounded metadata and
+selected headers; `gmail-get` returns plain text, falling back to HTML converted
+to text, capped at 16 KiB.
 
-Use `google-secretary-auth start` to obtain an authorization URL, then provide
-the complete `http://localhost:1/...` callback URL on standard input to its
-exchange command; do not place it in command-line arguments. The authorization
-code and token are never returned by the broker or committed. `/oauth/status`
-returns metadata only; the broker's `/ready` endpoint refreshes the token when
-needed and makes an authenticated Calendar probe. Verify `/ready` after
-exchange before scheduling any secretary job. The sidecar's readiness probe
-calls `/health` (process liveness only), so an expired or revoked Google
-authorization does not mark the Pod NotReady; re-authorize when `/ready` fails.
+### Migration and rollback
 
-Rollback: revert this change, synchronize Hermes, and verify the Deployment
-recreated its Pod. The OAuth client credential and token remain in 1Password
-and the PVC respectively; neither is deleted by rollback.
+1. Deploy the new broker and verify its Service, callback route, and network
+   policies while keeping the legacy sidecar, PVC, and client Secret in place.
+2. Add the new HTTPS callback URI to the Google OAuth client. Keep the old
+   redirect URI and client available; do not replace existing credentials.
+3. Run `google-secretary-auth start`, complete browser consent, and verify
+   broker status plus Calendar/Gmail reads before switching Hermes.
+4. Apply the CLI cutover while the legacy sidecar remains available. Confirm
+   the runtime read path and token refresh before approving sidecar removal.
+5. Remove the legacy sidecar in the separate follow-up change only after
+   runtime evidence and explicit approval. Retain the PVC declaration and
+   existing 1PasswordItem/client Secret; their deletion is a separate decision.
+
+If cutover fails before sidecar removal, revert the CLI cutover. If removal has
+already been applied, restore the legacy sidecar and mounts first, then revert
+the CLI cutover. Google may invalidate an older refresh token during
+reauthorization; if the restored legacy path no longer authenticates, reauthorize
+it before relying on rollback. The OAuth-state PVC is not backed up, so recovery
+requires browser authorization.
 
 ## Vikunja task adapter
 
