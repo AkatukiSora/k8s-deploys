@@ -11,7 +11,7 @@ spec:
   sources:
     - repoURL: ghcr.io/akatukisora/charts
       chart: k8s-google-oauth-broker
-      targetRevision: 0.1.0
+      targetRevision: 0.1.1
       helm:
         releaseName: google-oauth-broker
         valueFiles:
