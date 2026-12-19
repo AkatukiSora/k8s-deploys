@@ -3,8 +3,8 @@ fullnameOverride: google-oauth-broker
 
 image:
   repository: ghcr.io/akatukisora/k8s-google-oauth-broker
-  tag: v0.1.0
-  digest: sha256:3dc412d07ebae138e60fd6c9311bc5c7298d04f20166afd76e30b8fd0eebd235
+  tag: v0.1.1
+  digest: sha256:b31679c0bd8caede61fb552ef7ea812f3583d10ee7a5bb2c02b56c61ceb0286a
 
 googleOAuth:
   existingSecret:
@@ -23,6 +23,8 @@ scopes:
 ingress:
   enabled: true
   className: cloudflare-tunnel
+  # The Cloudflare Tunnel operator does not support Exact path types.
+  pathType: Prefix
   hosts:
     - google-oauth.sora-lab.dev
 
