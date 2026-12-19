@@ -319,11 +319,10 @@ Calendar and Gmail writes are not supported. Runtime activation is a separate
 operator gate; this manifest change does not prove that authorization or reads
 have succeeded.
 
-This follow-up removes the legacy Python sidecar and its Deployment mounts. The
-`hermes-google-secretary-data` PVC declaration remains in Kustomize but is no
-longer mounted by Hermes; it is neither deleted nor automatically cleared. The
-PVC may contain legacy OAuth state and is not backed up. The existing
-`OnePasswordItem` and client Secret remain for the independent Go broker.
+The legacy Python sidecar, its Deployment mounts, and the
+`hermes-google-secretary-data` PVC that held its OAuth state have been removed.
+The existing `OnePasswordItem` and client Secret remain for the independent Go
+broker.
 
 After the new broker is deployed, `google-secretary-auth status` and `start` use
 the internal Service at
@@ -355,16 +354,17 @@ to text, capped at 16 KiB.
    broker status plus Calendar/Gmail reads before switching Hermes.
 4. Apply the CLI cutover while the legacy sidecar remains available. Confirm
    the runtime read path and token refresh before approving sidecar removal.
-5. Apply this sidecar-removal change only after runtime evidence and explicit
-   approval. Retain the PVC declaration and existing 1PasswordItem/client
-   Secret; deleting either is a separate decision.
+5. Remove the legacy sidecar only after runtime evidence and explicit approval.
+   Keep the existing 1PasswordItem/client Secret: the broker still uses them.
+6. Remove the unmounted `hermes-google-secretary-data` PVC once the new path has
+   been verified. The `hermes` Application prunes it and the storage class
+   deletes the volume with it. The PVC held only the legacy grant, was not
+   backed up, and is not needed by the broker.
 
-If cutover fails before sidecar removal, revert the CLI cutover. If removal has
-already been applied, revert the sidecar-removal change to restore the legacy
-sidecar and mounts first, then revert the CLI cutover. Google may invalidate an
-older refresh token during reauthorization; if the restored legacy path no longer
-authenticates, reauthorize it before relying on rollback. The OAuth-state PVC is
-not backed up, so recovery requires browser authorization.
+Before the PVC is removed, a failed cutover is reverted by reverting the CLI
+cutover, or the sidecar removal first and then the CLI cutover. After the PVC is
+removed, the legacy sidecar cannot be restored with its previous grant: restoring
+it requires recreating the PVC and completing browser authorization again.
 
 ## Vikunja task adapter
 
@@ -647,10 +647,9 @@ to a Backblaze B2 repository.
 - `networkpolicy-volsync-mover-egress.yaml` lets only the VolSync mover Pods
   (label `app.kubernetes.io/created-by: volsync`) resolve DNS and reach public
   IPv4 addresses on TCP/443, because the namespace is default-deny.
-- `hermes-google-secretary-data` is not backed up. The PVC declaration is
-  retained, but the Hermes Deployment no longer mounts it; it may still contain
-  prior legacy OAuth state. Do not treat it as a backup or delete it as part of
-  this change.
+- The Google OAuth state now lives in the `google-oauth-broker-state` Secret,
+  which is outside this backup. After the OAuth-state PVC was removed, it is not
+  covered by VolSync; if the Secret is lost, reauthorize in the browser.
 
 Check the backup:
 
