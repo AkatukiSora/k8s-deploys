@@ -32,9 +32,39 @@ must review and synchronize its resources before the workload starts.
   `vulnerabilityreports` and `exposedsecretreports` for image CVEs and exposed
   secrets. ExposedSecretReport data can contain matched secret material in
   `report.secrets[].match`; never print or paste its contents into chat, issues,
-  or logs. No other Trivy report types are granted. The role excludes Kubernetes
-  Secrets, RBAC resources, exec/attach/port-forward/proxy subresources, any other
-  CRD, and all mutation verbs. `kubectl` is installed into an
+  or logs. No other Trivy report types are granted.
+
+  For Kyverno migration inspection, the role also allows only `get` and `list` on
+  six `admissionregistration.k8s.io` types: `validatingwebhookconfigurations`,
+  `mutatingwebhookconfigurations`, `validatingadmissionpolicies`,
+  `validatingadmissionpolicybindings`, `mutatingadmissionpolicies`, and
+  `mutatingadmissionpolicybindings`. It allows the same verbs on Kyverno policy
+  configuration types: `validatingpolicies`, `namespacedvalidatingpolicies`,
+  `mutatingpolicies`, `namespacedmutatingpolicies`, `generatingpolicies`,
+  `namespacedgeneratingpolicies`, `deletingpolicies`, `namespaceddeletingpolicies`,
+  `imagevalidatingpolicies`, `namespacedimagevalidatingpolicies`, and
+  `policyexceptions` in `policies.kyverno.io`; and `policyexceptions`,
+  `cleanuppolicies`, and `clustercleanuppolicies` in `kyverno.io`. Cluster-scoped
+  types are readable cluster-wide, and namespaced types are readable in every
+  namespace so migration review can find non-Git policies and exceptions.
+
+  RBAC does not mask fields. These full configuration objects can contain
+  credential literals, URLs or headers, policy expressions or templates, and
+  personal or approval information in exceptions. Do not print or paste raw
+  YAML/JSON, annotations, `managedFields`, last-applied data, or expression,
+  template, message, URL, or header values into chat, logs, issues, task cards,
+  or attachments, even when those values are extracted from an object. Return
+  only the resource types, structures, booleans, statuses, and counts needed for
+  the investigation. `updaterequests.kyverno.io` remains excluded because an
+  UpdateRequest can retain an admission request's `object`, `oldObject`, and user
+  information. Use administrator-produced counts by request type and processing
+  state (without request bodies, `oldObject`, `userInfo`, or status messages) as
+  the safe aggregate alternative; these counts do not provide payload-level
+  UpdateRequest observation or prove equivalent migration coverage. The core
+  `replicationcontrollers` resource is also outside this grant and remains an
+  explicit observation gap. Kubernetes Secrets, RBAC resources, other unlisted
+  CRDs, exec/attach/port-forward/proxy subresources, service-account token issuance,
+  and all mutation verbs remain excluded. `kubectl` is installed into an
   ephemeral volume by a checksum-verified init container and is available through
   `PATH`.
 - NetworkPolicy denies all ingress and egress by default. Hermes may resolve
