@@ -8,7 +8,7 @@ kind: Deployment
 deschedulingInterval: 1h
 replicas: 1
 
-# A 128Mi-class limit makes the page cache thrash and reads from Ceph; keep headroom.
+# Leave headroom for the controller and its page cache.
 resources:
   requests:
     cpu: 20m
@@ -20,17 +20,24 @@ cmdOptions:
   v: 3
   dry-run: true
 
+service:
+  enabled: true
+
 serviceMonitor:
   enabled: true
   additionalLabels:
     release: kube-prometheus-stack
 
 deschedulerPolicy:
+  # Restrict both the utilization mean and eviction sources to general workers.
+  nodeSelector: "!node-role.kubernetes.io/control-plane,!workload.sora-lab.dev/mongodb-avx2"
   # Each eviction restarts a pod and re-reads its image and data from Ceph,
   # so keep the blast radius small.
   maxNoOfPodsToEvictTotal: 3
   maxNoOfPodsToEvictPerNode: 2
   maxNoOfPodsToEvictPerNamespace: 1
+  metricsProviders:
+    - source: KubernetesMetrics
   profiles:
     - name: rebalance
       pluginConfig:
@@ -41,19 +48,18 @@ deschedulerPolicy:
             nodeFit: true
             minReplicas: 2
             minPodAge: 30m
-            podProtections:
-              extraEnabled:
-                # RBD volumes are ReadWriteOnce; moving them costs reattach time and Ceph IO.
-                - PodsWithPVC
         - name: LowNodeUtilization
           args:
-            # Computed from pod requests, consistent with kube-scheduler.
+            # Dry-run calibration: percentage points from the node mean.
+            useDeviationThresholds: true
+            metricsUtilization:
+              source: KubernetesMetrics
             thresholds:
-              cpu: 40
-              memory: 45
+              cpu: 20
+              memory: 20
             targetThresholds:
-              cpu: 80
-              memory: 65
+              cpu: 20
+              memory: 20
             evictionLimits:
               node: 1
             evictableNamespaces:

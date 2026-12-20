@@ -18,9 +18,9 @@ kubectl -n kube-system logs deploy/descheduler | grep -iE "evict|would"
 ## ポリシーの意図
 
 - 対象ノード: Control Plane と MongoDB 専用ノード（`workload.sora-lab.dev/mongodb-avx2`）を除く worker。
-- 判定基準: Pod の requests（kube-scheduler と同じ基準）。実使用量ではない。実使用量を基準にすると、requests ベースの kube-scheduler が同じ Pod を元のノードへ戻して往復するため、使わない。
-- `LowNodeUtilization`: メモリ requests が 45% 未満（かつ CPU 40% 未満）のノードを空きと見なし、メモリ 65% または CPU 80% を超えるノードから、1サイクルにつき1ノード1 Pod まで evict する。
-- 保護: PVC を持つ Pod（RBD は ReadWriteOnce で、付け替えに時間と Ceph の IO がかかる）、レプリカが2未満の Pod、起動から30分未満の Pod、DaemonSet、system-critical な Pod。
+- 判定基準: Metrics Server から取得した実使用量。閾値は対象ノードの平均からの偏差で、CPU・メモリとも暫定 ±20 パーセントポイント。平均を下回る側は両方が閾値以下、上回る側はどちらかが閾値超過したノードを対象とする。dry-run の候補を見て調整する。
+- `LowNodeUtilization` は退避先を直接指定しない。kube-scheduler は requests などに基づいて再配置するため、元のノードに戻る可能性がある。
+- PVC 所有 Pod は一律には保護しない。RWO ボリュームの付け替えや再起動による停止と Ceph IO に注意する。レプリカが2未満の Pod、起動から30分未満の Pod、DaemonSet、system-critical な Pod は引き続き保護する。
 - 除外 namespace: `kube-system`、`argocd`、`metallb`、`monitoring`、`ceph-csi`、`rook-ceph`、`cnpg-system`、`cert-manager`、`sealed-secrets`、`kyverno`、`hermes`。
 - 上限: 1サイクルあたり合計3 Pod、1ノードあたり2 Pod、1 namespace あたり1 Pod。evict のたびに Pod の再起動と Ceph からのイメージ・データの再読み込みが発生するため、小さく抑える。
 
@@ -32,5 +32,5 @@ kubectl -n kube-system logs deploy/descheduler | grep -iE "evict|would"
 
 ## 制約
 
-- requests が実態と乖離している Pod が多い場合、判定が歪む。`kyverno` の `audit-require-requests-limits` の結果を参照して、requests を整えることが効果の前提になる。
+- 判定には実使用量、再配置先の判定には requests が使われるため、意図したノードに移るとは限らない。Metrics Server の欠損・遅延や Pod の往復を dry-run と有効化後の監視で確認する。
 - descheduler は偏りを直すが、ノードの総容量の不足は直せない。
