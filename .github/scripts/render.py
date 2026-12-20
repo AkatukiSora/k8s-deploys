@@ -101,7 +101,17 @@ def render_application(app: dict, root: Path, work: Path) -> str:
             else:
                 outputs.append(render_helm(source["chart"], release, namespace, values, ["--repo", url, "--version", revision]))
         elif "path" in source:
-            if SELF_REPO in url:
+            if url.startswith("oci://") and "helm" in source:
+                chart = url.rstrip("/")
+                extra = []
+                if revision.startswith("sha256:"):
+                    # OCI Helm digest references are chart URLs, not --version values.
+                    chart += f"@{revision}"
+                else:
+                    extra = ["--version", revision]
+                outputs.append(render_helm(chart, release, namespace, values, extra))
+                continue
+            elif SELF_REPO in url:
                 path = root / source["path"]
             else:
                 checkout = work / f"git-{index}"
