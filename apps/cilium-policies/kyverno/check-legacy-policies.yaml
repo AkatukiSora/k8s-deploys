@@ -1,0 +1,17 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-kyverno-check-legacy-policies
+  namespace: kyverno
+spec:
+  description: Allow the Kyverno legacy policy check hook to reach the Kubernetes API.
+  endpointSelector:
+    matchLabels:
+      job-name: security-kyverno-check-legacy-policies
+  egress:
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: '6443'
+              protocol: TCP
