@@ -168,6 +168,46 @@ rules:
       - get
       - list
       - watch
+  # These configuration objects can contain sensitive literals and templates.
+  # Keep the migration-observation grant to explicit get/list resources only.
+  - apiGroups:
+      - admissionregistration.k8s.io
+    resources:
+      - validatingwebhookconfigurations
+      - mutatingwebhookconfigurations
+      - validatingadmissionpolicies
+      - validatingadmissionpolicybindings
+      - mutatingadmissionpolicies
+      - mutatingadmissionpolicybindings
+    verbs:
+      - get
+      - list
+  - apiGroups:
+      - policies.kyverno.io
+    resources:
+      - validatingpolicies
+      - namespacedvalidatingpolicies
+      - mutatingpolicies
+      - namespacedmutatingpolicies
+      - generatingpolicies
+      - namespacedgeneratingpolicies
+      - deletingpolicies
+      - namespaceddeletingpolicies
+      - imagevalidatingpolicies
+      - namespacedimagevalidatingpolicies
+      - policyexceptions
+    verbs:
+      - get
+      - list
+  - apiGroups:
+      - kyverno.io
+    resources:
+      - policyexceptions
+      - cleanuppolicies
+      - clustercleanuppolicies
+    verbs:
+      - get
+      - list
   - apiGroups:
       - wgpolicyk8s.io
     resources:
