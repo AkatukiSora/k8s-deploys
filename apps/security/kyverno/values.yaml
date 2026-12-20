@@ -6,13 +6,13 @@ admissionController:
     additionalLabels:
       release: kube-prometheus-stack
 
+# Disabled: it only runs background scans of existing resources for the Audit
+# policies and no policy uses generate or mutate-existing. The 128Mi default
+# memory limit caused sustained page-cache re-reads (100-200 MB/s) from Ceph.
+# Admission-time enforcement is handled by the admission controller and is
+# unaffected. Re-enable together with an explicit memory limit.
 backgroundController:
-  enabled: true
-  replicas: 1
-  serviceMonitor:
-    enabled: true
-    additionalLabels:
-      release: kube-prometheus-stack
+  enabled: false
 
 cleanupController:
   enabled: false
