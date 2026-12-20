@@ -379,22 +379,43 @@ capped at 16 KiB.
 The old Application has no resources finalizer. Removing it from `installs/` removes
 its Application object without cascading deletion of its resources. The old app's
 `Prune=false,Delete=false` annotations also prevent normal resource pruning, so the
-previous state Secret can remain with stale Argo tracking metadata. Once the new
-`hermes` Application is `Synced` and the broker Deployment is updated, delete the
-old state Secret if it still exists:
+previous state Secret can remain with stale Argo tracking metadata.
+
+Before resetting state, confirm that the old Application is gone, the `hermes`
+Application has reconciled the new desired revision, and the broker Deployment
+has observed its current generation:
 
 ```sh
-kubectl -n hermes delete secret google-oauth-broker-state
+kubectl -n argocd get application google-oauth-broker --ignore-not-found
+kubectl -n argocd get application hermes -o jsonpath='{.status.sync.status}{" "}{.status.health.status}{"\n"}'
+kubectl -n hermes get deployment google-oauth-broker -o jsonpath='{.metadata.generation}{" "}{.status.observedGeneration}{"\n"}'
 ```
 
-This destroys the stored OAuth state. The broker creates a fresh Secret on
-startup, owned by its Deployment, and Google authorization must be completed
-again. From the Hermes container, run `google-secretary-auth start`, finish the
-browser flow, then verify `google-secretary-auth status`,
-`google-secretary-auth calendar-list`, and
-`google-secretary-auth gmail-list --limit 1`. Deleting the broker Deployment
-with cascading deletion also removes the state Secret; reauthorization is then
-required.
+The first command must return no Application. `hermes` must report `Synced`, and
+the Deployment's generation and observed generation must match. Do not delete the
+state Secret until all three conditions hold.
+
+Delete the old state Secret if it exists, restart the broker, wait for the rollout,
+and confirm the Ingress:
+
+```sh
+kubectl -n hermes delete secret google-oauth-broker-state --ignore-not-found
+kubectl -n hermes rollout restart deployment/google-oauth-broker
+kubectl -n hermes rollout status deployment/google-oauth-broker --timeout=180s
+kubectl -n hermes get ingress google-oauth-broker -o wide
+```
+
+Broker v0.2.0 creates the state Secret only during startup. If the Secret is lost
+while the broker is running, the broker does not recreate it until it restarts.
+The explicit restart returns the broker to its Secret-creation path, including when
+the old Secret was already absent. The broker creates an empty Secret owned by its
+Deployment; if stale ownership on an existing Secret prevented startup, deletion
+and restart allow the broker to create the replacement. This destroys the stored
+OAuth state, so Google authorization must be completed again. From the Hermes
+container, run `google-secretary-auth start`, finish the browser flow, then verify
+`google-secretary-auth status`, `google-secretary-auth calendar-list`, and
+`google-secretary-auth gmail-list --limit 1`. Deleting the broker Deployment with
+cascading deletion also removes the state Secret; reauthorization is then required.
 
 ## Vikunja task adapter
 
@@ -678,8 +699,9 @@ to a Backblaze B2 repository.
   (label `app.kubernetes.io/created-by: volsync`) resolve DNS and reach public
   IPv4 addresses on TCP/443, because the namespace is default-deny.
 - The broker-created `google-oauth-broker-state` Secret is owned by the broker
-  Deployment and is outside this backup. If it is lost, the broker recreates an
-  empty Secret and Google authorization must be completed again.
+  Deployment and is outside this backup. If it is lost while the broker is
+  running, it remains absent until the broker restarts. Restarting creates an
+  empty Secret, and Google authorization must be completed again.
 
 Check the backup:
 
