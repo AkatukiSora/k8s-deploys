@@ -1,0 +1,21 @@
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: allow-prometheus-descheduler-scrape
+  namespace: monitoring
+spec:
+  description: Allow Prometheus to scrape the descheduler metrics endpoint.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/instance: kube-prometheus-stack-prometheus
+      app.kubernetes.io/name: prometheus
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            app.kubernetes.io/instance: descheduler
+            app.kubernetes.io/name: descheduler
+      toPorts:
+        - ports:
+            - port: '10258'
+              protocol: TCP
