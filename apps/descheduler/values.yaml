@@ -1,0 +1,75 @@
+# Descheduler policy for the Talos/Proxmox cluster.
+#
+# Rollout state: DRY RUN. No pod is evicted; the log lists what would be.
+# Review the `would evict` lines for at least one day before removing
+# `dry-run` below. See apps/descheduler/README.md.
+
+kind: Deployment
+deschedulingInterval: 1h
+replicas: 1
+
+# A 128Mi-class limit makes the page cache thrash and reads from Ceph; keep headroom.
+resources:
+  requests:
+    cpu: 20m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+cmdOptions:
+  v: 3
+  dry-run: true
+
+serviceMonitor:
+  enabled: true
+  additionalLabels:
+    release: kube-prometheus-stack
+
+deschedulerPolicy:
+  # Each eviction restarts a pod and re-reads its image and data from Ceph,
+  # so keep the blast radius small.
+  maxNoOfPodsToEvictTotal: 3
+  maxNoOfPodsToEvictPerNode: 2
+  maxNoOfPodsToEvictPerNamespace: 1
+  profiles:
+    - name: rebalance
+      pluginConfig:
+        - name: DefaultEvictor
+          args:
+            # Only workers other than the MongoDB-dedicated node take part.
+            nodeSelector: "!node-role.kubernetes.io/control-plane,!workload.sora-lab.dev/mongodb-avx2"
+            nodeFit: true
+            minReplicas: 2
+            minPodAge: 30m
+            podProtections:
+              extraEnabled:
+                # RBD volumes are ReadWriteOnce; moving them costs reattach time and Ceph IO.
+                - PodsWithPVC
+        - name: LowNodeUtilization
+          args:
+            # Computed from pod requests, consistent with kube-scheduler.
+            thresholds:
+              cpu: 40
+              memory: 45
+            targetThresholds:
+              cpu: 80
+              memory: 65
+            evictionLimits:
+              node: 1
+            evictableNamespaces:
+              exclude:
+                - kube-system
+                - argocd
+                - metallb
+                - monitoring
+                - ceph-csi
+                - rook-ceph
+                - cnpg-system
+                - cert-manager
+                - sealed-secrets
+                - kyverno
+                - hermes
+      plugins:
+        balance:
+          enabled:
+            - LowNodeUtilization
