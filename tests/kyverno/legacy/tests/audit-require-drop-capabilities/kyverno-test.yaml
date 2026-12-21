@@ -1,0 +1,19 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: legacy-audit-require-drop-capabilities
+policies:
+  - ../../../../../apps/security/kyverno-policies/audit/require-drop-capabilities.yaml
+resources:
+  - ../../../e2e/fixtures/audit-require-drop-capabilities.yaml
+results:
+  - policy: audit-require-drop-capabilities
+    rule: drop-capabilities
+    kind: Pod
+    resources: [default/drop-capabilities-all, default/drop-capabilities-all-plus-extra]
+    result: pass
+  - policy: audit-require-drop-capabilities
+    rule: drop-capabilities
+    kind: Pod
+    resources: [default/drop-capabilities-missing, default/drop-capabilities-empty]
+    result: fail

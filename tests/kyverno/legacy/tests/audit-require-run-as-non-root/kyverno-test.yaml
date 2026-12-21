@@ -1,0 +1,19 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: legacy-audit-require-run-as-non-root
+policies:
+  - ../../../../../apps/security/kyverno-policies/audit/require-run-as-non-root.yaml
+resources:
+  - ../../../e2e/fixtures/audit-require-run-as-non-root.yaml
+results:
+  - policy: audit-require-run-as-non-root
+    rule: run-as-non-root
+    kind: Pod
+    resources: [default/runas-context-empty, default/runas-explicit-true]
+    result: pass
+  - policy: audit-require-run-as-non-root
+    rule: run-as-non-root
+    kind: Pod
+    resources: [default/runas-context-missing, default/runas-explicit-false]
+    result: fail

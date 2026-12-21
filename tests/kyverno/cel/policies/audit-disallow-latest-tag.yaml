@@ -1,0 +1,41 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: audit-disallow-latest-tag
+spec:
+  failurePolicy: Fail
+  validationActions: [Audit]
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: true
+  autogen:
+    podControllers:
+      controllers:
+        - daemonsets
+        - deployments
+        - jobs
+        - replicasets
+        - replicationcontrollers
+        - statefulsets
+        - cronjobs
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchConditions:
+    - name: exclude-platform-namespaces
+      expression: >-
+        object.metadata.namespace not in [
+          'kube-system', 'kube-public', 'kube-node-lease', 'argocd',
+          'monitoring', 'kyverno', 'trivy-system'
+        ]
+  validations:
+    - message: Container images must not end in the exact :latest tag
+      expression: >-
+        object.spec.containers.all(container,
+          !container.image.matches('^.+:latest$')
+        )

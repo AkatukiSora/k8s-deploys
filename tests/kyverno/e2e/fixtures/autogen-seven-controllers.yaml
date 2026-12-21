@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: autogen-daemonset
+  namespace: default
+spec:
+  selector: {matchLabels: {app: fixture}}
+  template:
+    metadata: {labels: {app: fixture}}
+    spec:
+      hostNetwork: true
+      containers: [{name: app, image: "registry.example/app:latest"}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: autogen-deployment
+  namespace: default
+spec:
+  selector: {matchLabels: {app: fixture}}
+  template:
+    metadata: {labels: {app: fixture}}
+    spec:
+      hostNetwork: true
+      containers: [{name: app, image: "registry.example/app:latest"}]
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: autogen-job
+  namespace: default
+spec:
+  template:
+    metadata: {labels: {app: fixture}}
+    spec:
+      hostNetwork: true
+      containers: [{name: app, image: "registry.example/app:latest"}]
+      restartPolicy: Never
+---
+apiVersion: apps/v1
+kind: ReplicaSet
+metadata:
+  name: autogen-replicaset
+  namespace: default
+spec:
+  selector: {matchLabels: {app: fixture}}
+  template:
+    metadata: {labels: {app: fixture}}
+    spec:
+      hostNetwork: true
+      containers: [{name: app, image: "registry.example/app:latest"}]
+---
+apiVersion: v1
+kind: ReplicationController
+metadata:
+  name: autogen-replicationcontroller
+  namespace: default
+spec:
+  selector: {app: fixture}
+  template:
+    metadata: {labels: {app: fixture}}
+    spec:
+      hostNetwork: true
+      containers: [{name: app, image: "registry.example/app:latest"}]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: autogen-statefulset
+  namespace: default
+spec:
+  serviceName: fixture
+  selector: {matchLabels: {app: fixture}}
+  template:
+    metadata: {labels: {app: fixture}}
+    spec:
+      hostNetwork: true
+      containers: [{name: app, image: "registry.example/app:latest"}]
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: autogen-cronjob
+  namespace: default
+spec:
+  schedule: "*/5 * * * *"
+  jobTemplate:
+    spec:
+      template:
+        metadata: {labels: {app: fixture}}
+        spec:
+          hostNetwork: true
+          containers: [{name: app, image: "registry.example/app:latest"}]
+          restartPolicy: Never
