@@ -137,6 +137,64 @@ spec:
                 self.assertEqual(commands[0][3], f"{repo_url.rstrip('/')}/{chart}" if repo_url.startswith("oci://") else chart)
                 self.assertEqual(commands[0][7:], expected_arguments)
 
+    def test_native_oci_chart_digest_uses_digest_reference_without_version_flag(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            values = root / "apps" / "fixture" / "values.yaml"
+            values.parent.mkdir(parents=True)
+            values.write_text("fromFile: true\n", encoding="utf-8")
+            resources = root / "apps" / "fixture" / "resources"
+            resources.mkdir()
+            (resources / "configmap.yaml").write_text(
+                "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: local-rendered\n",
+                encoding="utf-8",
+            )
+            digest = "sha256:" + "a" * 64
+            chart_url = "oci://registry.example.test/charts/fixture-chart"
+            app = {
+                "metadata": {"name": "fixture"},
+                "spec": {
+                    "destination": {"namespace": "fixture-ns"},
+                    "sources": [
+                        {
+                            "repoURL": chart_url,
+                            "path": ".",
+                            "targetRevision": digest,
+                            "helm": {
+                                "releaseName": "fixture-release",
+                                "valueFiles": ["$repo/apps/fixture/values.yaml"],
+                            },
+                        },
+                        {
+                            "repoURL": "https://github.com/AkatukiSora/k8s-deploys.git",
+                            "targetRevision": "master",
+                            "ref": "repo",
+                            "path": "apps/fixture/resources",
+                        },
+                    ],
+                },
+            }
+            commands = []
+
+            def fake_run(command, **kwargs):
+                commands.append(command)
+                return subprocess.CompletedProcess(command, 0, HELM_MANIFEST, "")
+
+            with patch.object(render.subprocess, "run", side_effect=fake_run):
+                rendered = render.render_application(app, root, root / "work")
+
+            self.assertEqual(len(commands), 1)
+            self.assertEqual(commands[0][:4], [
+                "helm",
+                "template",
+                "fixture-release",
+                f"{chart_url}@{digest}",
+            ])
+            self.assertNotIn("--version", commands[0])
+            self.assertIn(str(values), commands[0])
+            self.assertIn("name: helm-rendered", rendered)
+            self.assertIn("name: local-rendered", rendered)
+
     def test_failed_commands_redact_token_bearing_urls(self):
         token_urls = (
             "https://registry.example.test/charts?token=fixture-secret",

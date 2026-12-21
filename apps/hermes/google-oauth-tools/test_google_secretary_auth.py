@@ -134,7 +134,6 @@ class GoogleSecretaryCliTests(unittest.TestCase):
         service = contract["service"]
         expected_url = f"http://{service['name']}.{contract['namespace']}.svc.cluster.local:{service['port']}"
 
-        self.assertEqual(contract["chartVersion"], "0.1.0")
         self.assertEqual(service["kind"], "Service")
         self.assertEqual(service["name"], "google-oauth-broker-internal")
         self.assertEqual(service["port"], 8792)

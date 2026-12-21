@@ -3,8 +3,8 @@ fullnameOverride: google-oauth-broker
 
 image:
   repository: ghcr.io/akatukisora/k8s-google-oauth-broker
-  tag: v0.1.1
-  digest: sha256:b31679c0bd8caede61fb552ef7ea812f3583d10ee7a5bb2c02b56c61ceb0286a
+  tag: v0.2.0
+  digest: sha256:881f5855696ef10358eb57bd2a6c344d192a77a4927a46151ce0b33cc60ea7ed
 
 googleOAuth:
   existingSecret:

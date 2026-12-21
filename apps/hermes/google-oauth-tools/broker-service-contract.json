@@ -1,7 +1,7 @@
 {
   "chart": "oci://ghcr.io/akatukisora/charts/k8s-google-oauth-broker",
-  "chartVersion": "0.1.0",
-  "releaseName": "broker",
+  "chartVersion": "0.2.0",
+  "releaseName": "google-oauth-broker",
   "namespace": "hermes",
   "service": {
     "kind": "Service",

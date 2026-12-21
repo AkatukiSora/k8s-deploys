@@ -8,10 +8,18 @@ spec:
     namespace: hermes
     server: https://kubernetes.default.svc
   project: platform
-  source:
-    path: apps/hermes
-    repoURL: https://github.com/AkatukiSora/k8s-deploys.git
-    targetRevision: master
+  sources:
+    - repoURL: https://github.com/AkatukiSora/k8s-deploys.git
+      targetRevision: master
+      path: apps/hermes
+      ref: repo
+    - repoURL: oci://ghcr.io/akatukisora/charts/k8s-google-oauth-broker
+      targetRevision: sha256:cc26a787e680f24035da5fcef3f3c49e6f0ccadf045ccb3312c6a7a2022e0e19
+      path: .
+      helm:
+        releaseName: google-oauth-broker
+        valueFiles:
+          - $repo/apps/hermes/google-oauth-broker/values.yaml
   syncPolicy:
     automated:
       prune: true

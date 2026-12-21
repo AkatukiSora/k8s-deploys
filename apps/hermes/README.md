@@ -340,61 +340,82 @@ To restore reviewed approvals, revert this change through Git and synchronize.
 
 ## Google OAuth broker
 
-The target architecture uses the independent Go broker for the active OAuth
-grant. Its runtime state is held in `google-oauth-broker-state`, a separate
-Kubernetes Secret, and its fixed client credentials come from the existing
-`hermes-google-oauth-client` 1Password item. The Hermes Deployment does not mount
-either Secret. The broker requests only `gmail.readonly` and `calendar.readonly`;
-Calendar and Gmail writes are not supported. Runtime activation is a separate
-operator gate; this manifest change does not prove that authorization or reads
-have succeeded.
+The `hermes` Argo CD Application deploys the Google OAuth broker from a
+digest-pinned OCI Helm chart and its values in
+`apps/hermes/google-oauth-broker/values.yaml`. The previous standalone
+`google-oauth-broker` Application is no longer used. Hermes owns the broker's
+namespace-scoped Cilium policy; the Cloudflare tunnel policy remains in the
+`cilium-policies` Application because it targets a different namespace.
 
-The legacy Python sidecar, its Deployment mounts, and the
-`hermes-google-secretary-data` PVC that held its OAuth state have been removed.
-The existing `OnePasswordItem` and client Secret remain for the independent Go
-broker.
+The broker stores OAuth tokens and authorization state in
+`google-oauth-broker-state`. This Secret is not a Git manifest. Broker v0.2.0
+creates it at startup and sets the `google-oauth-broker` Deployment as its
+Kubernetes owner. The Hermes Deployment does not mount the state Secret or the
+client credentials. The broker ServiceAccount can create Secrets in the
+`hermes` namespace; Kubernetes RBAC cannot limit `create` with
+`resourceNames`. `get` and `update` remain limited to the named state Secret.
+The client credentials continue to come from the existing
+`hermes-google-oauth-client` 1Password item.
 
-After the new broker is deployed, `google-secretary-auth status` and `start` use
-the internal Service at
-`http://google-oauth-broker-internal.hermes.svc.cluster.local:8792`. `start` returns a
-browser authorization URL. Complete consent in the browser and let Google
-redirect to the broker's HTTPS callback; do not paste callback URLs or
-authorization codes into chat or a command. The CLI no longer has an `exchange`
-command.
+The broker requests only `gmail.readonly` and `calendar.readonly`; Calendar and
+Gmail writes are not supported. The public callback is
+`https://google-oauth.sora-lab.dev/oauth/callback`; the internal API is
+available at
+`http://google-oauth-broker-internal.hermes.svc.cluster.local:8792`.
 
-`calendar-list`, `calendar-events`, `gmail-list`, and `gmail-get` request an
-access token from `POST /oauth/access-token` and then call only the fixed Google
-Calendar/Gmail read APIs. The token remains in process memory for the request:
-it is not written to a file, printed by the CLI, or included in client logs. A
-Google API `401` triggers one broker request with `force_refresh=true` and one
-retry; other failures are not retried. Calendar events and Gmail lists accept
-limits from 1–20. Calendar event timestamps must be timezone-aware ISO 8601
-values; no date-window restriction is applied. Calendar and event output
-retains the existing filtered fields. Gmail list returns bounded metadata and
-selected headers; `gmail-get` returns plain text, falling back to HTML converted
-to text, capped at 16 KiB.
+The CLI commands `status`, `start`, `calendar-list`, `calendar-events`,
+`gmail-list`, and `gmail-get` use the broker. `start` returns a browser
+authorization URL. Complete consent in the browser and let Google redirect to
+the broker's HTTPS callback; do not paste callback URLs or authorization codes
+into chat or a command. The read commands use only the fixed Google APIs. The
+access token stays in process memory and is not written to a file, printed by
+the CLI, or included in client logs. A Google API `401` triggers one forced
+broker refresh and one retry; other failures are not retried. Calendar event
+timestamps must be timezone-aware ISO 8601 values. Gmail message bodies are
+capped at 16 KiB.
 
-### Migration and rollback
+### Reauthorization after moving the Application
 
-1. Deploy the new broker and verify its Service, callback route, and network
-   policies while keeping the legacy sidecar, PVC, and client Secret in place.
-2. Add the new HTTPS callback URI to the Google OAuth client. Keep the old
-   redirect URI and client available; do not replace existing credentials.
-3. Run `google-secretary-auth start`, complete browser consent, and verify
-   broker status plus Calendar/Gmail reads before switching Hermes.
-4. Apply the CLI cutover while the legacy sidecar remains available. Confirm
-   the runtime read path and token refresh before approving sidecar removal.
-5. Remove the legacy sidecar only after runtime evidence and explicit approval.
-   Keep the existing 1PasswordItem/client Secret: the broker still uses them.
-6. Remove the unmounted `hermes-google-secretary-data` PVC once the new path has
-   been verified. The `hermes` Application prunes it and the storage class
-   deletes the volume with it. The PVC held only the legacy grant, was not
-   backed up, and is not needed by the broker.
+The old Application has no resources finalizer. Removing it from `installs/` removes
+its Application object without cascading deletion of its resources. The old app's
+`Prune=false,Delete=false` annotations also prevent normal resource pruning, so the
+previous state Secret can remain with stale Argo tracking metadata.
 
-Before the PVC is removed, a failed cutover is reverted by reverting the CLI
-cutover, or the sidecar removal first and then the CLI cutover. After the PVC is
-removed, the legacy sidecar cannot be restored with its previous grant: restoring
-it requires recreating the PVC and completing browser authorization again.
+Before resetting state, confirm that the old Application is gone, the `hermes`
+Application has reconciled the new desired revision, and the broker Deployment
+has observed its current generation:
+
+```sh
+kubectl -n argocd get application google-oauth-broker --ignore-not-found
+kubectl -n argocd get application hermes -o jsonpath='{.status.sync.status}{" "}{.status.health.status}{"\n"}'
+kubectl -n hermes get deployment google-oauth-broker -o jsonpath='{.metadata.generation}{" "}{.status.observedGeneration}{"\n"}'
+```
+
+The first command must return no Application. `hermes` must report `Synced`, and
+the Deployment's generation and observed generation must match. Do not delete the
+state Secret until all three conditions hold.
+
+Delete the old state Secret if it exists, restart the broker, wait for the rollout,
+and confirm the Ingress:
+
+```sh
+kubectl -n hermes delete secret google-oauth-broker-state --ignore-not-found
+kubectl -n hermes rollout restart deployment/google-oauth-broker
+kubectl -n hermes rollout status deployment/google-oauth-broker --timeout=180s
+kubectl -n hermes get ingress google-oauth-broker -o wide
+```
+
+Broker v0.2.0 creates the state Secret only during startup. If the Secret is lost
+while the broker is running, the broker does not recreate it until it restarts.
+The explicit restart returns the broker to its Secret-creation path, including when
+the old Secret was already absent. The broker creates an empty Secret owned by its
+Deployment; if stale ownership on an existing Secret prevented startup, deletion
+and restart allow the broker to create the replacement. This destroys the stored
+OAuth state, so Google authorization must be completed again. From the Hermes
+container, run `google-secretary-auth start`, finish the browser flow, then verify
+`google-secretary-auth status`, `google-secretary-auth calendar-list`, and
+`google-secretary-auth gmail-list --limit 1`. Deleting the broker Deployment with
+cascading deletion also removes the state Secret; reauthorization is then required.
 
 ## Vikunja task adapter
 
@@ -677,9 +698,10 @@ to a Backblaze B2 repository.
 - `networkpolicy-volsync-mover-egress.yaml` lets only the VolSync mover Pods
   (label `app.kubernetes.io/created-by: volsync`) resolve DNS and reach public
   IPv4 addresses on TCP/443, because the namespace is default-deny.
-- The Google OAuth state now lives in the `google-oauth-broker-state` Secret,
-  which is outside this backup. After the OAuth-state PVC was removed, it is not
-  covered by VolSync; if the Secret is lost, reauthorize in the browser.
+- The broker-created `google-oauth-broker-state` Secret is owned by the broker
+  Deployment and is outside this backup. If it is lost while the broker is
+  running, it remains absent until the broker restarts. Restarting creates an
+  empty Secret, and Google authorization must be completed again.
 
 Check the backup:
 
