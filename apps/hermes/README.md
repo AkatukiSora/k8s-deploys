@@ -657,13 +657,17 @@ variable.
 
 The Hermes-to-MCP Service uses plain HTTP. Its `Authorization: Bearer` header
 is therefore not encrypted at the application layer on this hop. NetworkPolicy
-restricts reachability but does not encrypt traffic. Cilium/WireGuard does not
-establish end-to-end TLS between the Hermes client and MCP server and is not a
-substitute for that guarantee. This is separate from the MCP-to-Proxmox API
-connection, whose TLS is verified against `hermes-proxmox-ca`; that TLS does not
-protect the Hermes-to-MCP hop. Keep the Service internal and within the current
-Hermes-only policy. Public exposure, external clients, or any use requiring TLS
-needs a separate design before expanding this boundary.
+restricts reachability but does not encrypt traffic. A design-time check of the
+live Cilium ConfigMap observed `enable-wireguard=true`; that was a point-in-time
+configuration observation, not a verification of current operation or encryption
+on every path. Actual packet encryption, all traffic paths, and same-node
+communication were not tested. Cilium/WireGuard does not establish end-to-end
+TLS between the Hermes client and MCP server and is not a substitute for that
+guarantee. This is separate from the MCP-to-Proxmox API connection, whose TLS is
+verified against `hermes-proxmox-ca`; that TLS does not protect the Hermes-to-MCP
+hop. Keep the Service internal and within the current Hermes-only policy. Public
+exposure, external clients, or any use requiring TLS needs a separate design
+before expanding this boundary.
 
 - `PROXMOX_READ_ONLY=true` makes the server advertise only read tools and refuse
   every non-GET request in its HTTP client. The `PVEAuditor` ACL is the real
@@ -766,7 +770,9 @@ synchronize, or restart from this change.
 After the separately reviewed cutover change is applied in the approved window:
 
 1. Run `kubectl -n hermes rollout status deployment/hermes --timeout=600s` and
-   confirm that all four Hermes replicas are Ready (`4/4`).
+   confirm that the Deployment remains at one replica with the `Recreate`
+   strategy. After the sidecar is removed, the single Hermes Pod must report
+   `4/4 containers Ready` (the normal container count drops from five to four).
 2. In a new Hermes session, run `hermes mcp test proxmox`, use Tool Search to
    discover the Proxmox tools, and confirm a real read with `list_nodes` or
    `get_node_status`.
