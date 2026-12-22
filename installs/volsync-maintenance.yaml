@@ -1,0 +1,17 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: volsync-maintenance
+  namespace: argocd
+spec:
+  project: platform
+  source:
+    repoURL: https://github.com/AkatukiSora/k8s-deploys.git
+    targetRevision: master
+    path: apps/volsync/maintenance
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: volsync-system
+  syncPolicy:
+    automated:
+      selfHeal: true

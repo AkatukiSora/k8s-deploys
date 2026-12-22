@@ -1,0 +1,15 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: volsync-unlock
+spec:
+  schedule: "8,38 * * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+            - name: restic
+              envFrom:
+                - secretRef:
+                    name: volsync-restic-prometheus-db
