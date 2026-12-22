@@ -84,8 +84,12 @@ resource "cloudflare_zero_trust_organization" "account" {
     allowed_authenticators = []
     session_duration       = "24h"
   }
-  lifecycle {
-    ignore_changes = [service_token_inactivity]
+  # The API rejects a PUT without all three fields, even when enforcement is off.
+  # enabled = false keeps today's behavior; action and threshold are inert until enabled.
+  service_token_inactivity = {
+    enabled                   = false
+    action                    = "disable"
+    inactivity_threshold_days = 90
   }
 }
 
