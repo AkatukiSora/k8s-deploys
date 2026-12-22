@@ -29,7 +29,8 @@ authenticated plan / applyを実行します。workflow内でPR、review、commi
    表示する。attribute valueはpublic logへ表示しない。
 4. sensitive dataを含み得るsaved planはGitHub Artifactへ置かず、private R2の
    `plans/cloudflare/<run-id>-<run-attempt>.tfplan` へ重複不可で保存する。
-5. 同じworkflowのapply jobがplan jobの `has_changes` とplan keyを受け取り、そのsaved planを使う。
+5. 同じworkflowのapply jobがplan jobの `has_changes`、plan key、plan SHA-256を受け取り、
+   ダウンロードしたsaved planのSHA-256を照合してから使う。照合に失敗するとapplyしない。
 6. 現在のstateを`backups/cloudflare/`へ重複不可で退避してからapplyし、apply後に空のplanを確認する。
 7. 正常終了後、使用済みsaved planをR2から削除する。
 
@@ -65,7 +66,7 @@ Repository Settingsの **Environments** に次の2環境を作成します。自
 - Environment secretsはこの環境だけに置く。
 
 productionのRequired reviewersを外すのは、merge後に人手承認なしでapplyする要件との意図的な
-trade-offです。PR review、required check、immutable saved plan、state backup、convergence checkが
+trade-offです。PR review、required check、SHA-256照合済みのsaved plan、state backup、convergence checkが
 代替のfail-closed gateになります。merge後の追加承認を運用上必要とする場合は、
 自動apply要件と両立しないため、別途workflow設計を見直してください。
 
@@ -118,7 +119,9 @@ Active stateとTerraform lockにはR2 Bucket Lockを設定しません。Terrafo
 state、saved plan、backupはいずれもsecret相当として扱います。
 
 R2のObject Read & Write tokenはbucket単位であり、prefix単位ではありません。plan用tokenも
-backend lockとsaved plan保存のためbucket内へ書き込めます。Environment approval、master限定、
+backend lockとsaved plan保存のためbucket内へ書き込めます。そのためsaved planの完全性は
+bucket側の権限ではなく、plan jobがjob outputで渡すSHA-256をapply jobが照合して担保します。
+state自体はplan用tokenで読み書きできるため、Environment approval、master限定、
 plan/apply別tokenでリスクを分離します。さらに分離が必要な場合は、R2 temporary credentialsの
 prefix policyやstate/plan用bucket分割を別設計として導入します。
 
