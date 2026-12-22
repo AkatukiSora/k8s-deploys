@@ -1,0 +1,143 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: volsync-reliability
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: volsync.reliability
+      rules:
+        - alert: VolSyncVolumeOutOfSync
+          expr: |
+            label_replace(
+              max by (obj_namespace, obj_name) (
+                volsync_volume_out_of_sync{role="source",method="restic"}
+              ),
+              "namespace", "$1", "obj_namespace", "(.+)"
+            ) > 0
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: VolSync source {{ $labels.namespace }}/{{ $labels.obj_name }} is out of sync.
+            description: The source has remained out of sync for the configured alert duration.
+        - alert: VolSyncVolumeOutOfSync
+          expr: |
+            label_replace(
+              max by (obj_namespace, obj_name) (
+                volsync_volume_out_of_sync{role="source",method="restic"}
+              ),
+              "namespace", "$1", "obj_namespace", "(.+)"
+            ) > 0
+          for: 6h
+          labels:
+            severity: critical
+          annotations:
+            summary: VolSync source {{ $labels.namespace }}/{{ $labels.obj_name }} is out of sync.
+            description: The source has remained out of sync for the configured alert duration.
+        - alert: VolSyncMissedIntervals
+          expr: |
+            label_replace(
+              max by (obj_namespace, obj_name) (
+                increase(volsync_missed_intervals_total{role="source",method="restic"}[6h])
+              ),
+              "namespace", "$1", "obj_namespace", "(.+)"
+            ) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: VolSync source {{ $labels.namespace }}/{{ $labels.obj_name }} has missed intervals.
+            description: At least one missed interval was recorded in the preceding six hours.
+        - alert: VolSyncMoverRepeatedErrors
+          expr: |
+            count by (namespace, owner_name) (
+              (
+                max by (namespace, pod) (
+                  kube_pod_status_phase{phase="Failed",pod=~"volsync-src-.+"} == 1
+                )
+                * on (namespace, pod) group_left (owner_name)
+                max by (namespace, pod, owner_name) (
+                  kube_pod_owner{
+                    owner_kind="Job",
+                    owner_is_controller="true",
+                    owner_name=~"volsync-src-.+"
+                  } == 1
+                )
+              )
+              and on (namespace, pod)
+              (
+                time() - max by (namespace, pod) (
+                  kube_pod_created{pod=~"volsync-src-.+"}
+                ) < 1800
+              )
+            ) >= 3
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: VolSync Job {{ $labels.namespace }}/{{ $labels.owner_name }} has repeated failed Pods.
+            description: At least three failed mover Pods were created in the last 30 minutes; this is a recent-failure count, not a consecutive-failure event stream.
+        - alert: VolSyncCacheUsageHigh
+          expr: |
+            last_over_time((
+              max by (namespace, persistentvolumeclaim) (
+                kubelet_volume_stats_used_bytes{persistentvolumeclaim=~"volsync-src-.+-cache"}
+              )
+              / on (namespace, persistentvolumeclaim)
+              (
+                max by (namespace, persistentvolumeclaim) (
+                  kubelet_volume_stats_capacity_bytes{persistentvolumeclaim=~"volsync-src-.+-cache"}
+                ) > 0
+              )
+            )[12h:1m]) > 0.8
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: VolSync cache PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} usage is high.
+            description: The last observed cache usage ratio exceeded the configured threshold; the observation may be up to twelve hours old.
+        - alert: VolSyncCacheUsageHigh
+          expr: |
+            last_over_time((
+              max by (namespace, persistentvolumeclaim) (
+                kubelet_volume_stats_used_bytes{persistentvolumeclaim=~"volsync-src-.+-cache"}
+              )
+              / on (namespace, persistentvolumeclaim)
+              (
+                max by (namespace, persistentvolumeclaim) (
+                  kubelet_volume_stats_capacity_bytes{persistentvolumeclaim=~"volsync-src-.+-cache"}
+                ) > 0
+              )
+            )[12h:1m]) > 0.9
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: VolSync cache PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} usage is high.
+            description: The last observed cache usage ratio exceeded the configured threshold; the observation may be up to twelve hours old.
+        - alert: VolSyncUnlockNotSucceeding
+          expr: |
+            (
+              time() - (
+                max by (namespace, cronjob) (
+                  kube_cronjob_status_last_successful_time{cronjob=~"volsync-unlock-.+"} > 0
+                )
+                or on (namespace, cronjob)
+                max by (namespace, cronjob) (
+                  kube_cronjob_created{cronjob=~"volsync-unlock-.+"}
+                )
+              )
+            ) > 7200
+            and on (namespace, cronjob)
+            max by (namespace, cronjob) (
+              kube_cronjob_spec_suspend{cronjob=~"volsync-unlock-.+"} == 0
+            )
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: VolSync unlock CronJob {{ $labels.namespace }}/{{ $labels.cronjob }} has not succeeded recently.
+            description: No successful execution or recent creation has been observed for over two hours while the CronJob is not suspended.
