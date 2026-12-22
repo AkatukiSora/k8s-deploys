@@ -12,8 +12,36 @@ metadata:
     argocd.argoproj.io/sync-wave: "-20"
 spec:
   description: Platform components maintained in this repository.
+  # Exact allowlist: this project may create any cluster-scoped kind, so a new or
+  # application-owned source must get its own project (see bunkasai-ticket,
+  # pjserver-sys, fuzzy-octo-doodle) instead of being added here.
   sourceRepos:
-    - "*"
+    - https://github.com/AkatukiSora/k8s-deploys
+    - https://github.com/AkatukiSora/k8s-deploys.git
+    - https://1password.github.io/connect-helm-charts/
+    - https://aquasecurity.github.io/helm-charts/
+    - https://argoproj.github.io/argo-helm
+    - https://backube.github.io/helm-charts
+    - https://bitnami.github.io/sealed-secrets
+    - https://ceph.github.io/csi-charts
+    - https://charts.goauthentik.io
+    - https://charts.rook.io/release
+    - https://github.com/cloudnative-pg/charts.git
+    - https://github.com/go-vikunja/helm-chart.git
+    - https://github.com/immich-app/immich-charts.git
+    - https://helm.cilium.io/
+    - https://helm.coder.com/v2
+    - https://helm.influxdata.com/
+    - https://helm.strrl.dev
+    - https://kubernetes-sigs.github.io/descheduler/
+    - https://kubernetes-sigs.github.io/metrics-server/
+    - https://kyverno.github.io/kyverno/
+    - https://kyverno.github.io/policy-reporter
+    - https://metallb.github.io/metallb
+    - https://mongodb.github.io/helm-charts
+    - https://nextcloud.github.io/helm/
+    - https://prometheus-community.github.io/helm-charts
+    - oci://ghcr.io/akatukisora/charts/k8s-google-oauth-broker
   destinations:
     - namespace: "*"
       server: "*"
@@ -23,6 +51,80 @@ spec:
   namespaceResourceWhitelist:
     - group: "*"
       kind: "*"
+---
+# Application repositories outside this repository can change on their own, so
+# each gets one source, one namespace and a namespaced-kind allowlist. No
+# cluster-scoped kind is allowed (no RBAC, no admission, no CRDs). The namespace
+# is created by the Application's CreateNamespace sync option.
+# OnePasswordItem is allowed so the repository can reference its own items; it
+# can only create Secrets in the destination namespace.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: bunkasai-ticket
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-20"
+spec:
+  description: bunkasai-ticket (queue-pilot) application; manifests live in the application repository.
+  sourceRepos:
+    - https://github.com/AkatukiSora/queue-pilot.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: bunkasai-ticket
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: batch
+      kind: Job
+    - group: ""
+      kind: Service
+    - group: networking.k8s.io
+      kind: Ingress
+    - group: networking.k8s.io
+      kind: NetworkPolicy
+    - group: onepassword.com
+      kind: OnePasswordItem
+    - group: postgresql.cnpg.io
+      kind: Cluster
+    - group: postgresql.cnpg.io
+      kind: ScheduledBackup
+    - group: barmancloud.cnpg.io
+      kind: ObjectStore
+    # Shown in the resource tree only (children of the kinds above).
+    - group: apps
+      kind: ReplicaSet
+    - group: ""
+      kind: Pod
+    - group: ""
+      kind: PersistentVolumeClaim
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: pjserver-sys
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-20"
+spec:
+  description: pjserver-sys application; manifests live in the application repository.
+  sourceRepos:
+    - https://github.com/AkatukiSora/pjserver-sys.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: pjserver-sys
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: apps
+      kind: Deployment
+    - group: onepassword.com
+      kind: OnePasswordItem
+    # Shown in the resource tree only (children of the kinds above).
+    - group: apps
+      kind: ReplicaSet
+    - group: ""
+      kind: Pod
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject

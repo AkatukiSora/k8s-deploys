@@ -7,7 +7,7 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: pjserver-sys
-  project: platform
+  project: pjserver-sys
   source:
     path: kubernetes
     repoURL: https://github.com/AkatukiSora/pjserver-sys.git
