@@ -422,11 +422,11 @@ spec:
               install -m 0555 "$temporary" "$mise"
               rm -f "$temporary"
 
-              # The global config lives on the data volume so that the agent can
-              # edit it; the ConfigMap copy only seeds a missing file.
+              # The global config lives on the data volume and is created by the
+              # agent (`mise use -g`); install from it only when it exists.
               mkdir -p "$(dirname "$MISE_GLOBAL_CONFIG_FILE")" "$MISE_DATA_DIR" "$MISE_CACHE_DIR" "$MISE_STATE_DIR"
               if [ ! -e "$MISE_GLOBAL_CONFIG_FILE" ]; then
-                cp /mise-seed/config.toml "$MISE_GLOBAL_CONFIG_FILE"
+                exit 0
               fi
 
               # A broken tool entry in the editable config must not keep the
@@ -471,9 +471,6 @@ spec:
               name: data
             - mountPath: /opt/mise-bin
               name: mise-bin
-            - mountPath: /mise-seed
-              name: mise-config
-              readOnly: true
       securityContext:
         seccompProfile:
           type: RuntimeDefault
@@ -887,9 +884,6 @@ spec:
           emptyDir: {}
         - name: mise-bin
           emptyDir: {}
-        - name: mise-config
-          configMap:
-            name: hermes-mise-config
         - name: observability-tools
           configMap:
             name: hermes-observability-tools

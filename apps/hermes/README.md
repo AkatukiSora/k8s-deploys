@@ -691,13 +691,15 @@ both download from GitHub over the existing public-HTTPS egress policy.
   emptyDir (`/opt/mise-bin`), then runs `mise install`.
 
 The global mise config is `MISE_GLOBAL_CONFIG_FILE`
-(`/opt/data/home/.config/mise/config.toml`) on the data volume. The ConfigMap
-`hermes-mise-config` (`mise/config.toml`) only seeds that file when it does not
-exist; afterwards the volume copy is authoritative and the agent edits it with
-`mise use -g`. Tools, cache and state live under `/opt/data/home/.local/share/mise`,
-`.cache/mise` and `.local/state/mise`, so they survive Pod restarts. `/opt/mise-bin`
-and the mise shims directory are on the agent's `PATH` after the image
-directories, so mise only supplies tools the image lacks.
+(`/opt/data/home/.config/mise/config.toml`) on the data volume. Git holds no
+copy of it: the agent creates and edits it with `mise use -g`. `install-mise`
+always sets up the binary and the directories, and runs `mise install` only when
+the file already exists. Tools, cache and state live under
+`/opt/data/home/.local/share/mise`, `.cache/mise` and `.local/state/mise`, so
+they survive Pod restarts, and the next start reinstalls whatever the file lists
+(for example after the data volume is restored). `/opt/mise-bin` and the mise
+shims directory are on the agent's `PATH` after the image directories, so mise
+only supplies tools the image lacks.
 
 A failing `mise install` is logged as a warning and does not fail the init
 container. The editable config is what the agent would use to repair itself, so
