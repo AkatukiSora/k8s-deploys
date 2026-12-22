@@ -1,0 +1,293 @@
+rule_files:
+  - rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: destination and healthy sources do not trigger out-of-sync alert
+    interval: 1m
+    input_series:
+      - series: 'volsync_volume_out_of_sync{namespace="volsync-system",obj_namespace="monitoring",obj_name="prometheus-db",role="source",method="restic"}'
+        values: '0x361'
+      - series: 'volsync_volume_out_of_sync{namespace="volsync-system",obj_namespace="monitoring",obj_name="prometheus-db",role="destination",method="restic"}'
+        values: '5x361'
+    alert_rule_test:
+      - eval_time: 6h
+        alertname: VolSyncVolumeOutOfSync
+        exp_alerts: []
+
+  - name: out-of-sync warning and critical thresholds recover
+    interval: 1m
+    input_series:
+      - series: 'volsync_volume_out_of_sync{namespace="volsync-system",obj_namespace="monitoring",obj_name="prometheus-db",role="source",method="restic",exporter="one"}'
+        values: '1+0x360 0'
+      - series: 'volsync_volume_out_of_sync{namespace="volsync-system",obj_namespace="monitoring",obj_name="prometheus-db",role="source",method="restic",exporter="two"}'
+        values: '2+0x360 0'
+    alert_rule_test:
+      - eval_time: 29m
+        alertname: VolSyncVolumeOutOfSync
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: VolSyncVolumeOutOfSync
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: monitoring
+              obj_namespace: monitoring
+              obj_name: prometheus-db
+            exp_annotations:
+              summary: VolSync source monitoring/prometheus-db is out of sync.
+              description: The source has remained out of sync for the configured alert duration.
+      - eval_time: 5h59m
+        alertname: VolSyncVolumeOutOfSync
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: monitoring
+              obj_namespace: monitoring
+              obj_name: prometheus-db
+            exp_annotations:
+              summary: VolSync source monitoring/prometheus-db is out of sync.
+              description: The source has remained out of sync for the configured alert duration.
+      - eval_time: 6h
+        alertname: VolSyncVolumeOutOfSync
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: monitoring
+              obj_namespace: monitoring
+              obj_name: prometheus-db
+            exp_annotations:
+              summary: VolSync source monitoring/prometheus-db is out of sync.
+              description: The source has remained out of sync for the configured alert duration.
+          - exp_labels:
+              severity: critical
+              namespace: monitoring
+              obj_namespace: monitoring
+              obj_name: prometheus-db
+            exp_annotations:
+              summary: VolSync source monitoring/prometheus-db is out of sync.
+              description: The source has remained out of sync for the configured alert duration.
+      - eval_time: 6h1m
+        alertname: VolSyncVolumeOutOfSync
+        exp_alerts: []
+
+  - name: missed intervals detect a counter reset for source restic only
+    interval: 1m
+    input_series:
+      - series: 'volsync_missed_intervals_total{namespace="volsync-system",obj_namespace="monitoring",obj_name="prometheus-db",role="source",method="restic"}'
+        values: '0+1x10 0 1+1x20'
+      - series: 'volsync_missed_intervals_total{namespace="volsync-system",obj_namespace="monitoring",obj_name="destination-db",role="destination",method="restic"}'
+        values: '100+100x20'
+      - series: 'volsync_missed_intervals_total{namespace="volsync-system",obj_namespace="monitoring",obj_name="non-restic",role="source",method="syncthing"}'
+        values: '100+100x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: VolSyncMissedIntervals
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: VolSyncMissedIntervals
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: monitoring
+              obj_namespace: monitoring
+              obj_name: prometheus-db
+            exp_annotations:
+              summary: VolSync source monitoring/prometheus-db has missed intervals.
+              description: At least one missed interval was recorded in the preceding six hours.
+
+  - name: recent failed mover Pods count once per Pod and Job
+    interval: 1m
+    start_timestamp: 1800000000
+    input_series:
+      - series: 'kube_pod_status_phase{namespace="monitoring",pod="volsync-src-prometheus-db-a",phase="Failed",exporter="one"}'
+        values: '1x10'
+      - series: 'kube_pod_status_phase{namespace="monitoring",pod="volsync-src-prometheus-db-a",phase="Failed",exporter="two"}'
+        values: '1x10'
+      - series: 'kube_pod_status_phase{namespace="monitoring",pod="volsync-src-prometheus-db-b",phase="Failed"}'
+        values: '1x10'
+      - series: 'kube_pod_status_phase{namespace="monitoring",pod="volsync-src-prometheus-db-c",phase="Failed"}'
+        values: '1x10'
+      - series: 'kube_pod_status_phase{namespace="monitoring",pod="volsync-src-prometheus-db-old",phase="Failed"}'
+        values: '1x10'
+      - series: 'kube_pod_owner{namespace="monitoring",pod="volsync-src-prometheus-db-a",owner_kind="Job",owner_is_controller="true",owner_name="volsync-src-prometheus-db",exporter="one"}'
+        values: '1x10'
+      - series: 'kube_pod_owner{namespace="monitoring",pod="volsync-src-prometheus-db-a",owner_kind="Job",owner_is_controller="true",owner_name="volsync-src-prometheus-db",exporter="two"}'
+        values: '1x10'
+      - series: 'kube_pod_owner{namespace="monitoring",pod="volsync-src-prometheus-db-b",owner_kind="Job",owner_is_controller="true",owner_name="volsync-src-prometheus-db"}'
+        values: '1x10'
+      - series: 'kube_pod_owner{namespace="monitoring",pod="volsync-src-prometheus-db-c",owner_kind="Job",owner_is_controller="true",owner_name="volsync-src-prometheus-db"}'
+        values: '1x10'
+      - series: 'kube_pod_owner{namespace="monitoring",pod="volsync-src-prometheus-db-old",owner_kind="Job",owner_is_controller="true",owner_name="volsync-src-prometheus-db"}'
+        values: '1x10'
+      - series: 'kube_pod_created{namespace="monitoring",pod="volsync-src-prometheus-db-a"}'
+        values: '1799999400x10'
+      - series: 'kube_pod_created{namespace="monitoring",pod="volsync-src-prometheus-db-b"}'
+        values: '1799999400x10'
+      - series: 'kube_pod_created{namespace="monitoring",pod="volsync-src-prometheus-db-c"}'
+        values: '1799999400x10'
+      - series: 'kube_pod_created{namespace="monitoring",pod="volsync-src-prometheus-db-old"}'
+        values: '1799995000x10'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: VolSyncMoverRepeatedErrors
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: VolSyncMoverRepeatedErrors
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: monitoring
+              owner_name: volsync-src-prometheus-db
+            exp_annotations:
+              summary: VolSync Job monitoring/volsync-src-prometheus-db has repeated failed Pods.
+              description: At least three failed mover Pods were created in the last 30 minutes; this is a recent-failure count, not a consecutive-failure event stream.
+
+  - name: failed mover Pods older than thirty minutes are excluded
+    interval: 1m
+    start_timestamp: 1800000000
+    input_series:
+      - series: 'kube_pod_status_phase{namespace="monitoring",pod="volsync-src-prometheus-db-a",phase="Failed"}'
+        values: '1x10'
+      - series: 'kube_pod_status_phase{namespace="monitoring",pod="volsync-src-prometheus-db-b",phase="Failed"}'
+        values: '1x10'
+      - series: 'kube_pod_status_phase{namespace="monitoring",pod="volsync-src-prometheus-db-c",phase="Failed"}'
+        values: '1x10'
+      - series: 'kube_pod_owner{namespace="monitoring",pod="volsync-src-prometheus-db-a",owner_kind="Job",owner_is_controller="true",owner_name="volsync-src-prometheus-db"}'
+        values: '1x10'
+      - series: 'kube_pod_owner{namespace="monitoring",pod="volsync-src-prometheus-db-b",owner_kind="Job",owner_is_controller="true",owner_name="volsync-src-prometheus-db"}'
+        values: '1x10'
+      - series: 'kube_pod_owner{namespace="monitoring",pod="volsync-src-prometheus-db-c",owner_kind="Job",owner_is_controller="true",owner_name="volsync-src-prometheus-db"}'
+        values: '1x10'
+      - series: 'kube_pod_created{namespace="monitoring",pod="volsync-src-prometheus-db-a"}'
+        values: '1799995000x10'
+      - series: 'kube_pod_created{namespace="monitoring",pod="volsync-src-prometheus-db-b"}'
+        values: '1799995000x10'
+      - series: 'kube_pod_created{namespace="monitoring",pod="volsync-src-prometheus-db-c"}'
+        values: '1799995000x10'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: VolSyncMoverRepeatedErrors
+        exp_alerts: []
+
+  - name: cache usage warning and critical thresholds recover
+    interval: 1m
+    input_series:
+      - series: 'kubelet_volume_stats_used_bytes{namespace="monitoring",persistentvolumeclaim="volsync-src-prometheus-db-cache"}'
+        values: '85+0x15 70'
+      - series: 'kubelet_volume_stats_capacity_bytes{namespace="monitoring",persistentvolumeclaim="volsync-src-prometheus-db-cache"}'
+        values: '100x16'
+      - series: 'kubelet_volume_stats_used_bytes{namespace="monitoring",persistentvolumeclaim="volsync-src-nextcloud-cache"}'
+        values: '95+0x15 70'
+      - series: 'kubelet_volume_stats_capacity_bytes{namespace="monitoring",persistentvolumeclaim="volsync-src-nextcloud-cache"}'
+        values: '100x16'
+      - series: 'kubelet_volume_stats_used_bytes{namespace="monitoring",persistentvolumeclaim="unrelated-pvc"}'
+        values: '99x16'
+      - series: 'kubelet_volume_stats_capacity_bytes{namespace="monitoring",persistentvolumeclaim="unrelated-pvc"}'
+        values: '100x16'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: VolSyncCacheUsageHigh
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: VolSyncCacheUsageHigh
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: monitoring
+              persistentvolumeclaim: volsync-src-nextcloud-cache
+            exp_annotations:
+              summary: VolSync cache PVC monitoring/volsync-src-nextcloud-cache usage is high.
+              description: The last observed cache usage ratio exceeded the configured threshold; the observation may be up to twelve hours old.
+      - eval_time: 14m
+        alertname: VolSyncCacheUsageHigh
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              namespace: monitoring
+              persistentvolumeclaim: volsync-src-nextcloud-cache
+            exp_annotations:
+              summary: VolSync cache PVC monitoring/volsync-src-nextcloud-cache usage is high.
+              description: The last observed cache usage ratio exceeded the configured threshold; the observation may be up to twelve hours old.
+      - eval_time: 15m
+        alertname: VolSyncCacheUsageHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: monitoring
+              persistentvolumeclaim: volsync-src-prometheus-db-cache
+            exp_annotations:
+              summary: VolSync cache PVC monitoring/volsync-src-prometheus-db-cache usage is high.
+              description: The last observed cache usage ratio exceeded the configured threshold; the observation may be up to twelve hours old.
+          - exp_labels:
+              severity: warning
+              namespace: monitoring
+              persistentvolumeclaim: volsync-src-nextcloud-cache
+            exp_annotations:
+              summary: VolSync cache PVC monitoring/volsync-src-nextcloud-cache usage is high.
+              description: The last observed cache usage ratio exceeded the configured threshold; the observation may be up to twelve hours old.
+          - exp_labels:
+              severity: critical
+              namespace: monitoring
+              persistentvolumeclaim: volsync-src-nextcloud-cache
+            exp_annotations:
+              summary: VolSync cache PVC monitoring/volsync-src-nextcloud-cache usage is high.
+              description: The last observed cache usage ratio exceeded the configured threshold; the observation may be up to twelve hours old.
+      - eval_time: 16m
+        alertname: VolSyncCacheUsageHigh
+        exp_alerts: []
+
+  - name: unmounted cache metrics stay absent instead of becoming zero
+    interval: 1m
+    alert_rule_test:
+      - eval_time: 24h
+        alertname: VolSyncCacheUsageHigh
+        exp_alerts: []
+
+  - name: unlock jobs use last success or creation and ignore suspended CronJobs
+    interval: 1m
+    input_series:
+      - series: 'kube_cronjob_created{namespace="monitoring",cronjob="volsync-unlock-no-success-zero"}'
+        values: '0x136'
+      - series: 'kube_cronjob_created{namespace="monitoring",cronjob="volsync-unlock-no-success-absent"}'
+        values: '0x136'
+      - series: 'kube_cronjob_created{namespace="monitoring",cronjob="volsync-unlock-recent-success"}'
+        values: '0x136'
+      - series: 'kube_cronjob_created{namespace="monitoring",cronjob="volsync-unlock-suspended"}'
+        values: '0x136'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="monitoring",cronjob="volsync-unlock-no-success-zero"}'
+        values: '0x136'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="monitoring",cronjob="volsync-unlock-recent-success"}'
+        values: '1080x136'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="monitoring",cronjob="volsync-unlock-suspended"}'
+        values: '0x136'
+      - series: 'kube_cronjob_spec_suspend{namespace="monitoring",cronjob="volsync-unlock-no-success-zero"}'
+        values: '0x136'
+      - series: 'kube_cronjob_spec_suspend{namespace="monitoring",cronjob="volsync-unlock-no-success-absent"}'
+        values: '0x136'
+      - series: 'kube_cronjob_spec_suspend{namespace="monitoring",cronjob="volsync-unlock-recent-success"}'
+        values: '0x136'
+      - series: 'kube_cronjob_spec_suspend{namespace="monitoring",cronjob="volsync-unlock-suspended"}'
+        values: '1x136'
+    alert_rule_test:
+      - eval_time: 135m
+        alertname: VolSyncUnlockNotSucceeding
+        exp_alerts: []
+      - eval_time: 136m
+        alertname: VolSyncUnlockNotSucceeding
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: monitoring
+              cronjob: volsync-unlock-no-success-zero
+            exp_annotations:
+              summary: VolSync unlock CronJob monitoring/volsync-unlock-no-success-zero has not succeeded recently.
+              description: No successful execution or recent creation has been observed for over two hours while the CronJob is not suspended.
+          - exp_labels:
+              severity: warning
+              namespace: monitoring
+              cronjob: volsync-unlock-no-success-absent
+            exp_annotations:
+              summary: VolSync unlock CronJob monitoring/volsync-unlock-no-success-absent has not succeeded recently.
+              description: No successful execution or recent creation has been observed for over two hours while the CronJob is not suspended.
