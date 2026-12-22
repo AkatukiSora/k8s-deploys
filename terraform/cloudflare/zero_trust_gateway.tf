@@ -74,7 +74,7 @@ resource "cloudflare_zero_trust_organization" "account" {
   deny_unmatched_requests                     = false
   deny_unmatched_requests_exempted_zone_names = []
   is_ui_read_only                             = false
-  name                                        = "Sora-Lab"
+  name                                        = "sora-lab"
   user_seat_expiration_inactive_time          = "730h"
   warp_auth_non_browser_401                   = true
   # Keep routine Cloudflare One Client reauthentication infrequent. SCIM on
@@ -84,8 +84,12 @@ resource "cloudflare_zero_trust_organization" "account" {
     allowed_authenticators = []
     session_duration       = "24h"
   }
-  lifecycle {
-    ignore_changes = [service_token_inactivity]
+  # The API rejects a PUT without all three fields, even when enforcement is off.
+  # enabled = false keeps today's behavior; action and threshold are inert until enabled.
+  service_token_inactivity = {
+    enabled                   = false
+    action                    = "disable"
+    inactivity_threshold_days = 90
   }
 }
 
