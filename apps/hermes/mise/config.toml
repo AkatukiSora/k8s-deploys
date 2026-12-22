@@ -1,0 +1,8 @@
+# Seed for the global mise config of the Hermes Pod.
+#
+# The install-mise init container copies this file to
+# /opt/data/home/.config/mise/config.toml only when that file does not exist.
+# After that the copy on the data volume is the source of truth and the agent
+# may edit it; every Pod start runs `mise install` against it.
+
+[tools]

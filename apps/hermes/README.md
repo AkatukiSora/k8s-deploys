@@ -676,6 +676,37 @@ this change is synchronized: a missing key leaves the whole Pod in
 
 Egress to `mcp.context7.com` uses the existing public-HTTPS policy.
 
+## Japanese fonts and mise
+
+Two init containers prepare the agent's runtime before it starts. Both run as
+the unprivileged `hermes` user (10000) with a read-only root filesystem, and
+both download from GitHub over the existing public-HTTPS egress policy.
+
+- `install-noto-cjk-fonts` downloads Noto Sans CJK JP (Regular and Bold,
+  `notofonts/noto-cjk` tag `Sans2.004`) into
+  `/opt/data/home/.local/share/fonts/noto-cjk`, where fontconfig finds them
+  through `$HOME`. Each file is pinned by SHA-256 and skipped when it is already
+  present and matches.
+- `install-mise` installs a SHA-256 pinned `mise` binary into the `mise-bin`
+  emptyDir (`/opt/mise-bin`), then runs `mise install`.
+
+The global mise config is `MISE_GLOBAL_CONFIG_FILE`
+(`/opt/data/home/.config/mise/config.toml`) on the data volume. The ConfigMap
+`hermes-mise-config` (`mise/config.toml`) only seeds that file when it does not
+exist; afterwards the volume copy is authoritative and the agent edits it with
+`mise use -g`. Tools, cache and state live under `/opt/data/home/.local/share/mise`,
+`.cache/mise` and `.local/state/mise`, so they survive Pod restarts. `/opt/mise-bin`
+and the mise shims directory are on the agent's `PATH` after the image
+directories, so mise only supplies tools the image lacks.
+
+A failing `mise install` is logged as a warning and does not fail the init
+container. The editable config is what the agent would use to repair itself, so
+a bad entry must not keep the Pod from starting. A failed font or mise download,
+or a checksum mismatch, does fail the Pod start, like the other tool installers.
+
+To bump a pin, change the version and SHA-256 in the init script. Renovate does
+not track these values.
+
 ## PVC backup
 
 `hermes-data` (`/opt/data`: configuration, sessions in `state.db`, skills,

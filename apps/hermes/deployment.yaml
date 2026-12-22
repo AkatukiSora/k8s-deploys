@@ -338,6 +338,142 @@ spec:
           volumeMounts:
             - mountPath: /opt/argocd-bin
               name: argocd-bin
+        - name: install-noto-cjk-fonts
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              set -eu
+
+              # fontconfig reads $HOME/.local/share/fonts, so the fonts live on
+              # the data volume and are downloaded only when missing or changed.
+              fonts_dir=/opt/data/home/.local/share/fonts/noto-cjk
+              base_url=https://github.com/notofonts/noto-cjk/raw/Sans2.004/Sans/OTF/Japanese
+              mkdir -p "$fonts_dir"
+
+              fetch_font() {
+                name="$1"
+                sha="$2"
+                target="${fonts_dir}/${name}"
+                if [ -f "$target" ] && printf '%s  %s\n' "$sha" "$target" | sha256sum -c - >/dev/null 2>&1; then
+                  return 0
+                fi
+                temporary="${target}.tmp"
+                rm -f "$temporary"
+                curl -fsSL --retry 3 --retry-all-errors -o "$temporary" "${base_url}/${name}"
+                printf '%s  %s\n' "$sha" "$temporary" | sha256sum -c -
+                mv "$temporary" "$target"
+              }
+
+              fetch_font NotoSansCJKjp-Regular.otf 68a3fc98800b2a27b371f2fb79991daf3633bd89309d4ffaa6946fd587f375b5
+              fetch_font NotoSansCJKjp-Bold.otf e53dcb0dcb2922e45d01aae1ebd2f382bb81d4229b18b6b883bd170678af1f76
+          image: "nousresearch/hermes-agent:v1.0.3@sha256:a573bcc2879965f535d2f4be4dae7165df041f162872afde5ad5d87064682761"
+          imagePullPolicy: IfNotPresent
+          resources:
+            limits:
+              cpu: 250m
+              memory: 128Mi
+            requests:
+              cpu: 25m
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsGroup: 10000
+            runAsNonRoot: true
+            runAsUser: 10000
+          volumeMounts:
+            - mountPath: /opt/data
+              name: data
+        - name: install-mise
+          command:
+            - /bin/sh
+            - -ec
+            - |
+              set -eu
+
+              mise_version=v2026.12.15
+              case "$(uname -m)" in
+                x86_64)
+                  arch=x64
+                  mise_sha=4c77424757584f22625ded67881298f1a7131da2284ad60aab6b765f24c96b2d
+                  ;;
+                aarch64|arm64)
+                  arch=arm64
+                  mise_sha=d6a34fd96a6949067bd2aa767bf9c99f9aa4797f6d8b217bdf520c4fe67b5085
+                  ;;
+                *)
+                  echo "unsupported architecture: $(uname -m)" >&2
+                  exit 1
+                  ;;
+              esac
+
+              mise=/opt/mise-bin/mise
+              temporary="${mise}.tmp"
+              rm -f "$temporary"
+              curl -fsSL --retry 3 --retry-all-errors \
+                -o "$temporary" \
+                "https://github.com/jdx/mise/releases/download/${mise_version}/mise-${mise_version}-linux-${arch}"
+              printf '%s  %s\n' "$mise_sha" "$temporary" | sha256sum -c -
+              install -m 0555 "$temporary" "$mise"
+              rm -f "$temporary"
+
+              # The global config lives on the data volume so that the agent can
+              # edit it; the ConfigMap copy only seeds a missing file.
+              mkdir -p "$(dirname "$MISE_GLOBAL_CONFIG_FILE")" "$MISE_DATA_DIR" "$MISE_CACHE_DIR" "$MISE_STATE_DIR"
+              if [ ! -e "$MISE_GLOBAL_CONFIG_FILE" ]; then
+                cp /mise-seed/config.toml "$MISE_GLOBAL_CONFIG_FILE"
+              fi
+
+              # A broken tool entry in the editable config must not keep the
+              # agent from starting, since the agent is what repairs that file.
+              if ! "$mise" install --yes; then
+                echo "warning: mise install failed; starting without the missing tools" >&2
+              fi
+          env:
+            - name: HOME
+              value: /opt/data/home
+            - name: TMPDIR
+              value: /opt/data/cache/scratch
+            - name: MISE_GLOBAL_CONFIG_FILE
+              value: /opt/data/home/.config/mise/config.toml
+            - name: MISE_DATA_DIR
+              value: /opt/data/home/.local/share/mise
+            - name: MISE_CACHE_DIR
+              value: /opt/data/home/.cache/mise
+            - name: MISE_STATE_DIR
+              value: /opt/data/home/.local/state/mise
+          image: "nousresearch/hermes-agent:v1.0.3@sha256:a573bcc2879965f535d2f4be4dae7165df041f162872afde5ad5d87064682761"
+          imagePullPolicy: IfNotPresent
+          resources:
+            limits:
+              cpu: "1"
+              memory: 1Gi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            privileged: false
+            readOnlyRootFilesystem: true
+            runAsGroup: 10000
+            runAsNonRoot: true
+            runAsUser: 10000
+          volumeMounts:
+            - mountPath: /opt/data
+              name: data
+            - mountPath: /opt/mise-bin
+              name: mise-bin
+            - mountPath: /mise-seed
+              name: mise-config
+              readOnly: true
       securityContext:
         seccompProfile:
           type: RuntimeDefault
@@ -400,7 +536,17 @@ spec:
             - name: BASH_ENV
               value: /opt/hermes-tools/terminal-path.sh
             - name: PATH
-              value: /opt/hermes-tools:/opt/github-bin:/opt/kubernetes-bin:/opt/argocd-bin:/opt/observability-tools:/opt/hermes/bin:/opt/hermes/.venv/bin:/opt/data/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              value: /opt/hermes-tools:/opt/github-bin:/opt/kubernetes-bin:/opt/argocd-bin:/opt/observability-tools:/opt/hermes/bin:/opt/hermes/.venv/bin:/opt/data/.local/bin:/opt/mise-bin:/opt/data/home/.local/share/mise/shims:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+            - name: MISE_GLOBAL_CONFIG_FILE
+              value: /opt/data/home/.config/mise/config.toml
+            - name: MISE_DATA_DIR
+              value: /opt/data/home/.local/share/mise
+            - name: MISE_CACHE_DIR
+              value: /opt/data/home/.cache/mise
+            - name: MISE_STATE_DIR
+              value: /opt/data/home/.local/state/mise
+            - name: MISE_YES
+              value: "1"
             - name: GIT_CONFIG_COUNT
               value: "2"
             - name: GIT_CONFIG_KEY_0
@@ -485,6 +631,9 @@ spec:
               readOnly: true
             - mountPath: /opt/argocd-bin
               name: argocd-bin
+              readOnly: true
+            - mountPath: /opt/mise-bin
+              name: mise-bin
               readOnly: true
             - mountPath: /opt/observability-tools
               name: observability-tools
@@ -736,6 +885,11 @@ spec:
           emptyDir: {}
         - name: argocd-bin
           emptyDir: {}
+        - name: mise-bin
+          emptyDir: {}
+        - name: mise-config
+          configMap:
+            name: hermes-mise-config
         - name: observability-tools
           configMap:
             name: hermes-observability-tools

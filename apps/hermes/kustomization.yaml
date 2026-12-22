@@ -65,6 +65,9 @@ configMapGenerator:
   - name: hermes-kubernetes-config
     files:
       - kubeconfig=kubernetes/kubeconfig
+  - name: hermes-mise-config
+    files:
+      - config.toml=mise/config.toml
   - name: hermes-observability-tools
     files:
       - observability-tools/grafana-read
