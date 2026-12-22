@@ -655,6 +655,16 @@ Service. Bearer authentication is still required; after the later Hermes
 cutover, only the Hermes container receives the Bearer token environment
 variable.
 
+The Hermes-to-MCP Service uses plain HTTP. Its `Authorization: Bearer` header
+is therefore not encrypted at the application layer on this hop. NetworkPolicy
+restricts reachability but does not encrypt traffic. Cilium/WireGuard does not
+establish end-to-end TLS between the Hermes client and MCP server and is not a
+substitute for that guarantee. This is separate from the MCP-to-Proxmox API
+connection, whose TLS is verified against `hermes-proxmox-ca`; that TLS does not
+protect the Hermes-to-MCP hop. Keep the Service internal and within the current
+Hermes-only policy. Public exposure, external clients, or any use requiring TLS
+needs a separate design before expanding this boundary.
+
 - `PROXMOX_READ_ONLY=true` makes the server advertise only read tools and refuse
   every non-GET request in its HTTP client. The `PVEAuditor` ACL is the real
   boundary: Proxmox itself refuses writes, guest-agent commands and console
@@ -685,7 +695,17 @@ variable.
 
 ### Independent MCP verification
 
-Before the change is applied, record the Hermes Pod UID and start time:
+The checks below are a split validation, not an authenticated Hermes-to-Service
+end-to-end test. The HTTP checks originate in the Hermes container and reach
+the Service: `/healthz` must return HTTP 200, and an unauthenticated `/mcp`
+request must return HTTP 401. The authenticated smoke test runs inside the MCP
+container against its loopback listener, with the Service FQDN as the Host
+header; it checks initialization, the read-only tool catalogue, and a real
+`list_nodes` call. Together these checks do not prove that Hermes's configured
+Bearer client can authenticate through the Service. This live validation has
+not yet been performed and remains an operator gate before Hermes is switched.
+
+Before the independent MCP is applied, record the Hermes Pod UID and start time:
 
 ```sh
 kubectl -n hermes get pods -l app.kubernetes.io/name=hermes \
@@ -728,12 +748,37 @@ kubectl -n hermes exec -i deployment/hermes-proxmox-mcp -c proxmox-mcp -- \
 ```
 
 Compare the Hermes Pod UID and start time with the baseline. A rejected Host,
-failed initialization, or failed read is a stop condition; return to the design
-owner before switching Hermes to the Service. Token rotation requires a planned
-maintenance window: update the 1Password `token` field, wait for synchronization,
-then explicitly restart the MCP Deployment. After Hermes is switched to the
-independent server, restart Hermes as well. Do not edit the generated Kubernetes
-Secret directly.
+failed initialization, or failed read is a stop condition. Token rotation requires
+a planned maintenance window: update the 1Password `token` field, wait for
+synchronization, then explicitly restart the MCP Deployment. After Hermes is
+switched to the independent server, restart Hermes as well. Do not edit the
+generated Kubernetes Secret directly.
+
+### Hermes cutover
+
+Do not start the cutover until independent MCP verification succeeds, the
+cutover change has passed independent review, and the user has selected a
+worker-idle window and explicitly authorized the Hermes restart. Plan for 2–5
+minutes of interruption; PVC detachment or init-container downloads may extend
+that time. These are future operational gates, not authorization to merge,
+synchronize, or restart from this change.
+
+After the separately reviewed cutover change is applied in the approved window:
+
+1. Run `kubectl -n hermes rollout status deployment/hermes --timeout=600s` and
+   confirm that all four Hermes replicas are Ready (`4/4`).
+2. In a new Hermes session, run `hermes mcp test proxmox`, use Tool Search to
+   discover the Proxmox tools, and confirm a real read with `list_nodes` or
+   `get_node_status`.
+3. Confirm the old `allow-proxmox-api-egress` policy is absent and that the
+   Hermes, independent MCP, and Google OAuth broker components are healthy.
+4. Mark the cutover complete only after every check above succeeds.
+
+If a cutover check fails, stop. Only with the user's authorization, use a
+revert PR to restore the old sidecar, loopback URL, and Proxmox API egress
+NetworkPolicy together. Keep the independent MCP Deployment, its dedicated
+Secret, the Proxmox CA, and the existing Proxmox API credential item. Never
+bypass MCP authentication with `ALLOW_NO_AUTH` during recovery.
 
 ## Context7 documentation lookup
 
