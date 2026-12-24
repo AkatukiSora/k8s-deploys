@@ -606,10 +606,10 @@ Hermes configuration.
 `onepassworditem-proxmox.yaml` projects the 1Password item `hermes-proxmox`
 (referenced by item ID, in the same vault as the other Hermes items) into the Secret
 `hermes-proxmox`. The item must contain the fields `user` (`Hermes@pve`),
-`tokenName` (`hermes`) and `tokenValue`. The Secret is consumed only by the
-`proxmox-mcp` sidecar described below. Create the item before this change is
-synchronized: the sidecar's `secretKeyRef`s otherwise leave the whole Pod in
-`CreateContainerConfigError`, and the `OnePasswordItem` reports an error.
+`tokenName` (`hermes`) and `tokenValue`. The Secret is consumed by the existing
+`proxmox-mcp` sidecar and the independent `hermes-proxmox-mcp` Deployment; it is
+not injected into the Hermes container. Create the item before this configuration
+is synchronized: missing `secretKeyRef` keys prevent the consumer from starting.
 
 `proxmox/pve-root-ca.pem` is the public cluster CA (`/etc/pve/pve-root-ca.pem`,
 subject `O=PVE Cluster Manager CA`, valid until 2035-11-24, SHA-256
@@ -619,12 +619,55 @@ ConfigMap, so TLS to the Proxmox API is verified instead of skipped.
 
 ## Proxmox VE MCP server
 
-The `proxmox-mcp` sidecar runs the open-source
+The existing `proxmox-mcp` sidecar remains in the Hermes Pod while the
+independent `hermes-proxmox-mcp` Deployment is introduced. The sidecar listens on
+`127.0.0.1:8811`; the independent server listens on `0.0.0.0:8811` behind the
+ClusterIP Service `hermes-proxmox-mcp` on port 8811. Until Hermes is switched in
+a separate change, `config.yaml` continues to use the sidecar's loopback URL.
+Both servers use the open-source
 [`ry-ops/proxmox-mcp-server`](https://github.com/ry-ops/proxmox-mcp-server)
-(MIT, image pinned by tag and digest) over MCP streamable HTTP on
-`127.0.0.1:8811`. It is the only container that receives the `hermes-proxmox`
-Secret; the Hermes container has no Proxmox credential in its environment, and
-`mcp_servers.proxmox` in `config.yaml` points at the loopback endpoint.
+image, pinned by tag and digest.
+
+The independent Deployment reads the Proxmox API credentials from the existing
+`hermes-proxmox` Secret. It also requires a separate MCP Bearer token from the
+`hermes-proxmox-mcp-auth` OnePasswordItem, in a Password field labelled `token`.
+The server maps this token to the `read` role using `MCP_AUTH_TOKENS`; this is
+not the Proxmox API token. `/mcp` requires Bearer authentication, while
+`/healthz` remains unauthenticated so Kubernetes probes check process health
+only. `operator.1password.io/auto-restart: "false"` prevents token changes from
+silently restarting consumers.
+
+After this configuration is merged, create a 64-character lowercase-hex value
+with `openssl rand -hex 32` on a trusted local terminal and save it in the
+Password field labelled `token` of the `hermes-proxmox-mcp-auth` item. Do not
+paste the value into chat, Git, logs, or CI output. Until the item contains this
+field and the operator has synchronized it, the independent Deployment cannot
+start and the Hermes Application may report it unhealthy; the existing Hermes
+sidecar continues to serve its current configuration. Do not treat this
+expected provisioning interval as successful runtime verification.
+
+The NetworkPolicies allow TCP/8811 from Hermes Pods to the independent MCP and
+from the selected Hermes Pods to the MCP Pod. The MCP Pod can reach only
+`192.168.6.100/32` on TCP/8006 for the Proxmox API; DNS is allowed by the shared
+Cilium policy. Kubernetes NetworkPolicy is Pod-scoped, not container-scoped, so
+any container in the Hermes Pod can establish a TCP connection to the MCP
+Service. Bearer authentication is still required; after the later Hermes
+cutover, only the Hermes container receives the Bearer token environment
+variable.
+
+The Hermes-to-MCP Service uses plain HTTP. Its `Authorization: Bearer` header
+is therefore not encrypted at the application layer on this hop. NetworkPolicy
+restricts reachability but does not encrypt traffic. A design-time check of the
+live Cilium ConfigMap observed `enable-wireguard=true`; that was a point-in-time
+configuration observation, not a verification of current operation or encryption
+on every path. Actual packet encryption, all traffic paths, and same-node
+communication were not tested. Cilium/WireGuard does not establish end-to-end
+TLS between the Hermes client and MCP server and is not a substitute for that
+guarantee. This is separate from the MCP-to-Proxmox API connection, whose TLS is
+verified against `hermes-proxmox-ca`; that TLS does not protect the Hermes-to-MCP
+hop. Keep the Service internal and within the current Hermes-only policy. Public
+exposure, external clients, or any use requiring TLS needs a separate design
+before expanding this boundary.
 
 - `PROXMOX_READ_ONLY=true` makes the server advertise only read tools and refuse
   every non-GET request in its HTTP client. The `PVEAuditor` ACL is the real
@@ -637,12 +680,13 @@ Secret; the Hermes container has no Proxmox credential in its environment, and
   `tool_search`. No Hermes upgrade or `lazy` setting is involved.
 - TLS to the node is verified against `hermes-proxmox-ca`. The node certificate
   names `node1.pve.internal` (and `192.168.5.112`) but not `192.168.6.100`, and
-  the name is not in cluster DNS, so the Pod's `hostAliases` map
-  `node1.pve.internal` to `192.168.6.100` and `PROXMOX_HOST` uses the name. The
-  single target must match the `networkpolicy-proxmox-api-egress.yaml` CIDR. If
-  that node is down the tools fail; switch the alias, `PROXMOX_HOST` and the CIDR
-  to another node in one PR. The node certificate is renewed by Proxmox; the CA
-  is valid until 2035.
+  the name is not in cluster DNS, so both MCP Pods map `node1.pve.internal` to
+  `192.168.6.100` with `hostAliases` and use that name in `PROXMOX_HOST`. The
+  sidecar's egress is allowed by `networkpolicy-proxmox-api-egress.yaml`; the
+  independent Deployment uses `allow-proxmox-mcp-api-egress`. If the node is
+  down, update the alias, `PROXMOX_HOST`, and the corresponding egress CIDR
+  together. The node certificate is renewed by Proxmox; the CA is valid until
+  2035.
 - Read node logs with `get_node_journal` and always bound the query: pass
   `lastentries` or a `since`/`until` range, and a small count first. Do not use
   `get_node_syslog`: it timed out after 30 s on this cluster even with a small
@@ -652,6 +696,95 @@ Secret; the Hermes container has no Proxmox credential in its environment, and
   revoked token surfaces as tool errors, not as a NotReady Pod.
 - Updating the image is a normal digest-bump PR. Re-check that the release still
   honours `PROXMOX_READ_ONLY` before merging.
+
+### Independent MCP verification
+
+The checks below are a split validation, not an authenticated Hermes-to-Service
+end-to-end test. The HTTP checks originate in the Hermes container and reach
+the Service: `/healthz` must return HTTP 200, and an unauthenticated `/mcp`
+request must return HTTP 401. The authenticated smoke test runs inside the MCP
+container against its loopback listener, with the Service FQDN as the Host
+header; it checks initialization, the read-only tool catalogue, and a real
+`list_nodes` call. Together these checks do not prove that Hermes's configured
+Bearer client can authenticate through the Service. This live validation has
+not yet been performed and remains an operator gate before Hermes is switched.
+
+Before the independent MCP is applied, record the Hermes Pod UID and start time:
+
+```sh
+kubectl -n hermes get pods -l app.kubernetes.io/name=hermes \
+  -o custom-columns='NAME:.metadata.name,UID:.metadata.uid,START:.status.startTime'
+```
+
+After the OnePasswordItem has synchronized, confirm its status and Secret
+metadata without reading Secret data, then wait for the new Deployment:
+
+```sh
+kubectl -n hermes get onepassworditem hermes-proxmox-mcp-auth \
+  -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}{"\n"}'
+kubectl -n hermes get secret hermes-proxmox-mcp-auth \
+  -o jsonpath='{.metadata.name}{" "}{.metadata.resourceVersion}{" "}{.metadata.annotations.operator\.1password\.io/auto-restart}{"\n"}'
+kubectl -n hermes rollout status deployment/hermes-proxmox-mcp --timeout=180s
+```
+
+From the existing Hermes container, verify the Service health endpoint returns
+HTTP 200 and an unauthenticated MCP request is rejected with HTTP 401. Neither
+command reads or prints a token:
+
+```sh
+kubectl -n hermes exec deployment/hermes -c hermes -- \
+  curl --silent --output /dev/null --write-out '%{http_code}\n' --max-time 5 \
+  http://hermes-proxmox-mcp.hermes.svc.cluster.local:8811/healthz
+kubectl -n hermes exec deployment/hermes -c hermes -- \
+  curl --silent --output /dev/null --write-out '%{http_code}\n' --max-time 5 \
+  -H 'Content-Type: application/json' -d '{}' \
+  http://hermes-proxmox-mcp.hermes.svc.cluster.local:8811/mcp
+```
+
+From the repository root, run the authenticated MCP smoke test inside the MCP
+container. It uses the token already injected there, checks initialization, the
+read-only tool catalogue, and a real `list_nodes` call, and prints only a result
+summary:
+
+```sh
+kubectl -n hermes exec -i deployment/hermes-proxmox-mcp -c proxmox-mcp -- \
+  python - < apps/hermes/proxmox/smoke-http-auth.py
+```
+
+Compare the Hermes Pod UID and start time with the baseline. A rejected Host,
+failed initialization, or failed read is a stop condition. Token rotation requires
+a planned maintenance window: update the 1Password `token` field, wait for
+synchronization, then explicitly restart the MCP Deployment. After Hermes is
+switched to the independent server, restart Hermes as well. Do not edit the
+generated Kubernetes Secret directly.
+
+### Hermes cutover
+
+Do not start the cutover until independent MCP verification succeeds, the
+cutover change has passed independent review, and the user has selected a
+worker-idle window and explicitly authorized the Hermes restart. Plan for 2–5
+minutes of interruption; PVC detachment or init-container downloads may extend
+that time. These are future operational gates, not authorization to merge,
+synchronize, or restart from this change.
+
+After the separately reviewed cutover change is applied in the approved window:
+
+1. Run `kubectl -n hermes rollout status deployment/hermes --timeout=600s` and
+   confirm that the Deployment remains at one replica with the `Recreate`
+   strategy. After the sidecar is removed, the single Hermes Pod must report
+   `4/4 containers Ready` (the normal container count drops from five to four).
+2. In a new Hermes session, run `hermes mcp test proxmox`, use Tool Search to
+   discover the Proxmox tools, and confirm a real read with `list_nodes` or
+   `get_node_status`.
+3. Confirm the old `allow-proxmox-api-egress` policy is absent and that the
+   Hermes, independent MCP, and Google OAuth broker components are healthy.
+4. Mark the cutover complete only after every check above succeeds.
+
+If a cutover check fails, stop. Only with the user's authorization, use a
+revert PR to restore the old sidecar, loopback URL, and Proxmox API egress
+NetworkPolicy together. Keep the independent MCP Deployment, its dedicated
+Secret, the Proxmox CA, and the existing Proxmox API credential item. Never
+bypass MCP authentication with `ALLOW_NO_AUTH` during recovery.
 
 ## Context7 documentation lookup
 

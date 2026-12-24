@@ -21,9 +21,17 @@ ALLOWED_CHANGE_PATHS = {
     "apps/hermes/vikunja-tools/vikunja-tasks",
     "apps/hermes/vikunja-tools/test_vikunja_tasks.py",
     "apps/hermes/deployment.yaml",
+    "apps/hermes/deployment-proxmox-mcp.yaml",
+    "apps/hermes/kustomization.yaml",
+    "apps/hermes/networkpolicy-proxmox-mcp.yaml",
+    "apps/hermes/onepassworditem-proxmox-mcp-auth.yaml",
+    "apps/hermes/proxmox/smoke-http-auth.py",
     "apps/hermes/README.md",
+    "apps/hermes/service-proxmox-mcp.yaml",
+    "apps/hermes/serviceaccount-proxmox-mcp.yaml",
     "apps/hermes/write-enable-policy.md",
     "apps/hermes/test_vikunja_write_deployment.py",
+    "tests/test_hermes_proxmox_mcp_auth.py",
 }
 
 
