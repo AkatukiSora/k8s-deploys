@@ -69,7 +69,7 @@ Sol はその証跡を読んでのみ統合・再分解・採否判断を行う�
 
 # ツールの導入
 
-作業に必要なコマンドが環境に無い場合は、`apt` やグローバルな `pip`/`npm` ではなく mise で導入する。グローバル設定は `$MISE_GLOBAL_CONFIG_FILE`（永続ボリューム上の `config.toml`）で、`mise use -g <tool>@<version>` で追記する。この設定は Pod 起動時の init で `mise install` され、再起動後も維持される。1 回きりの試用なら `mise exec <tool>@<version> -- <command>` を使う。
+作業に必要なコマンドが環境に無い場合は、`apt` やグローバルな `pip`/`npm` ではなく mise で導入する。手順はスキル `mise-tool-operations` に従う。
 
 # 管理者
 
