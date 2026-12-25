@@ -102,7 +102,6 @@ Proxmox は例外で、Authentik 内部の `app:proxmox:*` から Proxmox-safe �
 | GitLab      | `app:gitlab:global:external-user`        | `external_groups`               |
 | Cloudflare  | `app:cloudflare:resource:argocd:access`  | Access to Argo CD at the edge   |
 | Cloudflare  | `app:cloudflare:resource:proxmox:access` | Access to Proxmox at the edge   |
-| Cloudflare  | `app:cloudflare:resource:hermes:access`  | Access to Hermes Webapp at the edge |
 | Hermes      | `app:hermes:user`                        | Sign in to the Hermes Webapp    |
 | Cloudflare  | `app:cloudflare:resource:kubernetes:access` | Access to private Kubernetes API at the edge |
 | Cloudflare  | `app:cloudflare:profile:external-kubernetes` | Selects the external-only WARP profile through SCIM |
@@ -259,10 +258,9 @@ logs or messages.
 - Hermes has one owner: everyone who signs in acts as that owner and shares
   chats, memory, tools and the credential vault. Keep `app:hermes:user` limited
   to the owner.
-- Cloudflare Access admits requests at the edge through
-  `app:cloudflare:resource:hermes:access`, also inherited by `team:owner`. The
-  existing `Cloudflare Access profile claims` mapping already exposes every
-  `app:cloudflare:*` group, so no mapping change is needed.
+- Cloudflare Access is deliberately not placed in front of the Webapp: the
+  Desktop and Mobile apps cannot pass its browser login, so this Application
+  binding is the only gate.
 
 ### Cloudflare Access
 

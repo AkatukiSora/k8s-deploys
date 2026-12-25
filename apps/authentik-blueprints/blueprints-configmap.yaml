@@ -194,11 +194,6 @@ data:
         identifiers:
           name: "app:hermes:user"
 
-      - id: app-cloudflare-resource-hermes-access-group
-        model: authentik_core.group
-        identifiers:
-          name: "app:cloudflare:resource:hermes:access"
-
       # ---------------------------------------------------------------------
       # cohort:* groups
       #
@@ -262,7 +257,6 @@ data:
             - !KeyOf app-gitlab-global-admin-group
             - !KeyOf app-cloudflare-resource-argocd-access-group
             - !KeyOf app-cloudflare-resource-proxmox-access-group
-            - !KeyOf app-cloudflare-resource-hermes-access-group
             - !KeyOf app-cloudflare-one-regist-group
 
       - id: team-fuzzy-octo-doodle-group
@@ -897,7 +891,7 @@ data:
             - !Find [authentik_providers_oauth2.scopemapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
 
       # Public PKCE client for the Hermes Webapp's native sign-in. It has no
-      # client secret; Cloudflare Access is a separate gate in front of it.
+      # client secret; the Authentik Application binding is the only gate.
       - id: hermes-webapp-provider
         model: authentik_providers_oauth2.oauth2provider
         identifiers:
@@ -1393,13 +1387,6 @@ data:
           order: 4
         attrs:
           group: !Find [authentik_core.group, [name, "app:cloudflare:profile:external-kubernetes"]]
-
-      - model: authentik_policies.policybinding
-        identifiers:
-          target: !Find [authentik_core.application, [slug, cloudflare-access]]
-          order: 5
-        attrs:
-          group: !Find [authentik_core.group, [name, "app:cloudflare:resource:hermes:access"]]
   50-identification-stage.yaml: |
     version: 1
     metadata:
