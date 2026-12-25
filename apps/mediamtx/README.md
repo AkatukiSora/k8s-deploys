@@ -23,10 +23,14 @@ audio, 30 fps, and a one-second keyframe interval.
   `stream.akatuki-host.com/*`; this cannot be expressed by the Kubernetes
   manifests.
 - Do not attach Cloudflare Access to this hostname.
-- Confirm that the observed source address at the Pod is in
-  `192.168.9.0/24`. Some LoadBalancer/CNI combinations SNAT it to a node
-  address; if so, update `networkpolicy.yaml` with the observed CIDR before
-  treating RTMP access control as verified.
+- RTMP access is limited to `192.168.9.0/24` in two places:
+  `loadBalancerSourceRanges` on `mediamtx-rtmp` and the CiliumNetworkPolicy in
+  `apps/cilium-policies/mediamtx`. The policy matches the client address, so
+  `mediamtx-rtmp` must keep `externalTrafficPolicy: Local`. With `Cluster`,
+  kube-proxy SNATs the connection to a node address and Cilium drops it as
+  `remote-node`. Verify with `hubble observe --namespace mediamtx --port 1935`.
+- `networkpolicy.yaml` covers only the HLS proxy and Metrics ingress; RTMP
+  ingress is owned by the CiliumNetworkPolicy.
 - The Control API has no remote NetworkPolicy exception. Metrics is available
   only to the `monitoring` namespace.
 

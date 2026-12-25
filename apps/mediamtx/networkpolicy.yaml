@@ -13,12 +13,6 @@ spec:
     - Ingress
   ingress:
     - from:
-        - ipBlock:
-            cidr: 192.168.9.0/24
-      ports:
-        - protocol: TCP
-          port: 1935
-    - from:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: mediamtx-hls-proxy

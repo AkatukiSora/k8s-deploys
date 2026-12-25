@@ -8,6 +8,14 @@ spec:
     matchLabels:
       app.kubernetes.io/name: mediamtx
   ingress:
+  # RTMP publishers. Requires externalTrafficPolicy: Local on mediamtx-rtmp so
+  # that the client address is preserved up to the Pod.
+  - fromCIDRSet:
+    - cidr: 192.168.9.0/24
+    toPorts:
+    - ports:
+      - port: '1935'
+        protocol: TCP
   - fromEndpoints:
     - matchLabels:
         k8s:io.kubernetes.pod.namespace: monitoring
