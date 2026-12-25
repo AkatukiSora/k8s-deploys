@@ -51,7 +51,7 @@ spec:
               memory: 256Mi
       containers:
         - name: atlas
-          image: arigaio/atlas:1.4.0-community-distroless@sha256:972b99f8a90fd513d8a1ed97e525ea59702e41e40be260c315ad5892fac46706
+          image: arigaio/atlas:1.4.7-community-distroless@sha256:e394185242087607b9678442a405fd90d0157557be090f6960e35029b16da8e0
           imagePullPolicy: IfNotPresent
           command:
             - /atlas
