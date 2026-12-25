@@ -9,6 +9,11 @@ metadata:
   namespace: mediamtx
 spec:
   type: LoadBalancer
+  # Local keeps the client source address, which the Cilium policy in
+  # apps/cilium-policies/mediamtx matches by CIDR. With Cluster, kube-proxy
+  # SNATs to a node address and the Pod sees the remote-node identity instead.
+  # MetalLB then advertises the VIP only from the node that runs the Pod.
+  externalTrafficPolicy: Local
   loadBalancerSourceRanges:
     - 192.168.9.0/24
   selector:
