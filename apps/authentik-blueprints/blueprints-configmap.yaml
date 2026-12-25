@@ -189,6 +189,16 @@ data:
         identifiers:
           name: "app:personal-os:user"
 
+      - id: app-hermes-user-group
+        model: authentik_core.group
+        identifiers:
+          name: "app:hermes:user"
+
+      - id: app-cloudflare-resource-hermes-access-group
+        model: authentik_core.group
+        identifiers:
+          name: "app:cloudflare:resource:hermes:access"
+
       # ---------------------------------------------------------------------
       # cohort:* groups
       #
@@ -248,9 +258,11 @@ data:
             - !KeyOf app-nextcloud-global-admin-group
             - !KeyOf app-nextcloud-global-group-admin-group
             - !KeyOf app-personal-os-user-group
+            - !KeyOf app-hermes-user-group
             - !KeyOf app-gitlab-global-admin-group
             - !KeyOf app-cloudflare-resource-argocd-access-group
             - !KeyOf app-cloudflare-resource-proxmox-access-group
+            - !KeyOf app-cloudflare-resource-hermes-access-group
             - !KeyOf app-cloudflare-one-regist-group
 
       - id: team-fuzzy-octo-doodle-group
@@ -884,6 +896,33 @@ data:
           property_mappings:
             - !Find [authentik_providers_oauth2.scopemapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
 
+      # Public PKCE client for the Hermes Webapp's native sign-in. It has no
+      # client secret; Cloudflare Access is a separate gate in front of it.
+      - id: hermes-webapp-provider
+        model: authentik_providers_oauth2.oauth2provider
+        identifiers:
+          name: Hermes Webapp OIDC
+        attrs:
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+          client_type: public
+          client_id: hermes-webapp
+          grant_types:
+            - authorization_code
+            - refresh_token
+          signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+          issuer_mode: per_provider
+          include_claims_in_id_token: true
+          sub_mode: hashed_user_id
+          redirect_uris:
+            - matching_mode: strict
+              url: https://hermes.sora-lab.dev/auth/callback
+          property_mappings:
+            - !Find [authentik_providers_oauth2.scopemapping, [name, "authentik default OAuth Mapping: OpenID 'openid'"]]
+            - !Find [authentik_providers_oauth2.scopemapping, [name, "authentik default OAuth Mapping: OpenID 'offline_access'"]]
+            - !Find [authentik_providers_oauth2.scopemapping, [name, "Service email claims"]]
+            - !Find [authentik_providers_oauth2.scopemapping, [name, "Service profile claims"]]
+
       - id: cloudflare-access-scim-provider
         model: authentik_providers_scim.scimprovider
         identifiers:
@@ -1063,6 +1102,16 @@ data:
           name: Personal OS
           provider: !Find [authentik_providers_oauth2.oauth2provider, [name, "Personal OS Web OIDC"]]
           meta_launch_url: https://personal-os.sora-lab.dev
+          open_in_new_tab: true
+
+      - id: hermes-application
+        model: authentik_core.application
+        identifiers:
+          slug: hermes
+        attrs:
+          name: Hermes
+          provider: !Find [authentik_providers_oauth2.oauth2provider, [name, "Hermes Webapp OIDC"]]
+          meta_launch_url: https://hermes.sora-lab.dev
           open_in_new_tab: true
 
       - id: cloudflare-access-application
@@ -1305,6 +1354,13 @@ data:
 
       - model: authentik_policies.policybinding
         identifiers:
+          target: !Find [authentik_core.application, [slug, hermes]]
+          order: 0
+        attrs:
+          group: !Find [authentik_core.group, [name, "app:hermes:user"]]
+
+      - model: authentik_policies.policybinding
+        identifiers:
           target: !Find [authentik_core.application, [slug, cloudflare-access]]
           order: 0
         attrs:
@@ -1337,6 +1393,13 @@ data:
           order: 4
         attrs:
           group: !Find [authentik_core.group, [name, "app:cloudflare:profile:external-kubernetes"]]
+
+      - model: authentik_policies.policybinding
+        identifiers:
+          target: !Find [authentik_core.application, [slug, cloudflare-access]]
+          order: 5
+        attrs:
+          group: !Find [authentik_core.group, [name, "app:cloudflare:resource:hermes:access"]]
   50-identification-stage.yaml: |
     version: 1
     metadata:
