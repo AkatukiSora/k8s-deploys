@@ -22,7 +22,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: atlas-state
-          image: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie@sha256:679102a7e00d72d57b073a35caad0d7254856dc08b939a7b04408171be16baef
+          image: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:c7be0e517670148db124c0cdb982c49304c74d3c85a7e6636671442582320aeb
           imagePullPolicy: IfNotPresent
           command:
             - /usr/bin/psql
@@ -73,7 +73,7 @@ spec:
             limits:
               memory: 128Mi
         - name: runtime-role
-          image: ghcr.io/cloudnative-pg/postgresql:18.7-minimal-trixie@sha256:679102a7e00d72d57b073a35caad0d7254856dc08b939a7b04408171be16baef
+          image: ghcr.io/cloudnative-pg/postgresql:19.0-minimal-trixie@sha256:c7be0e517670148db124c0cdb982c49304c74d3c85a7e6636671442582320aeb
           imagePullPolicy: IfNotPresent
           command:
             - /usr/bin/psql
