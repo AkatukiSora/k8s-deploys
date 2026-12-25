@@ -1,0 +1,8 @@
+# Copy to terraform.tfvars (untracked). Values below are placeholders.
+proxmox_endpoint    = "https://proxmox.example:8006/"
+vm_id               = 3000
+cloud_image_file_id = "cephfs:import/noble-server-cloudimg-amd64.qcow2"
+ipv4_address        = "192.0.2.50/24"
+ipv4_gateway        = "192.0.2.1"
+dns_servers         = ["192.0.2.1"]
+ssh_public_keys     = ["ssh-ed25519 AAAA... operator"]

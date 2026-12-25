@@ -1,0 +1,88 @@
+# DRAFT - not applied. Lives outside apps/ and installs/ on purpose: the
+# authentik-blueprints Application syncs apps/authentik-blueprints only.
+# Phase 2 moves these entries into that ConfigMap (10-groups, 30-providers,
+# 40-applications, 50-policy-bindings) in a separate reviewed PR.
+version: 1
+metadata:
+  name: Wazuh SAML (draft)
+entries:
+  - id: wazuh-admin-group
+    model: authentik_core.group
+    identifiers:
+      name: "app:wazuh:global:admin"
+
+  - id: wazuh-analyst-group
+    model: authentik_core.group
+    identifiers:
+      name: "app:wazuh:global:analyst"
+
+  - id: wazuh-readonly-group
+    model: authentik_core.group
+    identifiers:
+      name: "app:wazuh:global:readonly"
+
+  # One multi-valued "Roles" attribute. Wazuh indexer reads it as roles_key and
+  # matches the values against backend_roles in roles_mapping.yml.
+  - id: wazuh-roles-mapping
+    model: authentik_providers_saml.samlpropertymapping
+    identifiers:
+      name: Wazuh roles
+    attrs:
+      saml_name: Roles
+      friendly_name: Roles
+      expression: |
+        mapping = {
+            "app:wazuh:global:admin": "wazuh-admins",
+            "app:wazuh:global:analyst": "wazuh-analysts",
+            "app:wazuh:global:readonly": "wazuh-readonly",
+        }
+        names = {g.name for g in user.ak_groups.all()}
+        return [role for group, role in mapping.items() if group in names]
+
+  - id: wazuh-saml-provider
+    model: authentik_providers_saml.samlprovider
+    identifiers:
+      name: Wazuh provider
+    attrs:
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      acs_url: https://wazuh.example.invalid/_opendistro/_security/saml/acs
+      audience: wazuh-saml
+      issuer_override: https://auth.akatuki-host.com/application/saml/wazuh/
+      sp_binding: post
+      signing_kp: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      sign_assertion: true
+      sign_response: true
+      name_id_mapping: !Find [authentik_providers_saml.samlpropertymapping, [managed, goauthentik.io/providers/saml/username]]
+      property_mappings:
+        - !KeyOf wazuh-roles-mapping
+
+  - id: wazuh-application
+    model: authentik_core.application
+    identifiers:
+      slug: wazuh
+    attrs:
+      name: Wazuh
+      provider: !KeyOf wazuh-saml-provider
+      meta_launch_url: https://wazuh.example.invalid/
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf wazuh-application
+      order: 0
+    attrs:
+      group: !KeyOf wazuh-admin-group
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf wazuh-application
+      order: 10
+    attrs:
+      group: !KeyOf wazuh-analyst-group
+
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf wazuh-application
+      order: 20
+    attrs:
+      group: !KeyOf wazuh-readonly-group

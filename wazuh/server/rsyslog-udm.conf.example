@@ -1,0 +1,20 @@
+# /etc/rsyslog.d/30-remote.conf on the Wazuh VM. Wazuh 5.x manager has no syslog
+# listener: rsyslog receives, an agent installed on this VM reads the file.
+module(load="imudp")
+module(load="imtcp")
+input(type="imudp" port="514" ruleset="udm")
+input(type="imtcp" port="514" ruleset="udm")
+
+template(name="UdmFile" type="string" string="/var/log/remote/%HOSTNAME%.log")
+ruleset(name="udm") {
+  action(type="omfile" dynaFile="UdmFile")
+}
+
+# Talos service and kernel logs (json_lines over TCP, one JSON object per line).
+# Unauthenticated and unencrypted: restrict the source in the host firewall.
+input(type="imtcp" port="5140" ruleset="talos")
+template(name="RawLine" type="string" string="%rawmsg%\n")
+template(name="TalosFile" type="string" string="/var/log/remote/talos/%fromhost-ip%.log")
+ruleset(name="talos") {
+  action(type="omfile" dynaFile="TalosFile" template="RawLine")
+}
