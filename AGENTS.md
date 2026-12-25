@@ -40,6 +40,12 @@ resource removal as potentially destructive.
 Networking, storage, authentication, backup, and database changes require
 explicit migration ordering, observability, and rollback where material.
 
+## Image pins
+
+Image overrides (Helm `image.*`, Kustomize image patches, `imageName`) require
+an inline `# why:` comment. Rule and audit procedure:
+`.opencode/context/image-pins.md`.
+
 ## Secrets
 
 Never add or print plaintext passwords, tokens, private keys, recovery keys, or
