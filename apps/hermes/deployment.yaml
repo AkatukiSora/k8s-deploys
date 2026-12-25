@@ -561,6 +561,9 @@ spec:
             - containerPort: 8644
               name: webhook
               protocol: TCP
+            - containerPort: 9120
+              name: webapp
+              protocol: TCP
           livenessProbe:
             exec:
               command:
