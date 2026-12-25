@@ -14,6 +14,7 @@
 - Vikunja
 - GitLab
 - Personal OS
+- Hermes Webapp
 
 除外:
 
@@ -62,6 +63,7 @@ OIDC group claims は application ごとに prefix で必ず絞り込みます�
 - `app:argocd:*` / `app:coder:*` / `app:immich:*` / `app:grafana:*` / `app:nextcloud:*` / `app:gitlab:*` は各 application だけに出します
 - `app:vikunja:*` は Vikunja 以外に出しません
 - `app:personal-os:*` は Personal OS 以外に出しません
+- `app:hermes:*` は Hermes Webapp 以外に出しません
 - `app:cloudflare:*` は Cloudflare Access 以外に出しません
 - `app:*` を全 provider に一律配信しません
 
@@ -100,6 +102,7 @@ Proxmox は例外で、Authentik 内部の `app:proxmox:*` から Proxmox-safe �
 | GitLab      | `app:gitlab:global:external-user`        | `external_groups`               |
 | Cloudflare  | `app:cloudflare:resource:argocd:access`  | Access to Argo CD at the edge   |
 | Cloudflare  | `app:cloudflare:resource:proxmox:access` | Access to Proxmox at the edge   |
+| Hermes      | `app:hermes:user`                        | Sign in to the Hermes Webapp    |
 | Cloudflare  | `app:cloudflare:resource:kubernetes:access` | Access to private Kubernetes API at the edge |
 | Cloudflare  | `app:cloudflare:profile:external-kubernetes` | Selects the external-only WARP profile through SCIM |
 
@@ -245,6 +248,20 @@ username, or email. After deployment, verify that the real login returns the
 same issuer and subject. Do not copy JWTs, authorization codes, or cookies into
 logs or messages.
 
+### Hermes Webapp
+
+- Application slug is `hermes`; client ID is `hermes-webapp`.
+- The client is a public PKCE client with no secret, so no Secret item exists.
+- Issuer is `https://auth.akatuki-host.com/application/o/hermes/`.
+- Redirect URI is `https://hermes.sora-lab.dev/auth/callback`.
+- The Application binding uses `app:hermes:user`, inherited by `team:owner`.
+- Hermes has one owner: everyone who signs in acts as that owner and shares
+  chats, memory, tools and the credential vault. Keep `app:hermes:user` limited
+  to the owner.
+- Cloudflare Access is deliberately not placed in front of the Webapp: the
+  Desktop and Mobile apps cannot pass its browser login, so this Application
+  binding is the only gate.
+
 ### Cloudflare Access
 
 - Cloudflare Access is treated as an edge access layer, not as the source of app-internal RBAC
@@ -321,7 +338,7 @@ GitLab caveat:
 1. Blueprint imports cleanly
 2. All required `team:*` and `app:*` groups exist
 3. Providers exist for Argo CD, Coder, Immich, Grafana, Nextcloud,
-   GitLab, and Personal OS
+   GitLab, Personal OS, and Hermes Webapp
 4. Applications are visible in the Authentik catalog
 5. Access bindings are restricted to the intended groups
 6. `iss` matches the provider slug URL
