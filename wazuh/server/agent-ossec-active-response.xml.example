@@ -1,0 +1,11 @@
+<!--
+  Fragment for each agent's ossec.conf (read only from the local file; an
+  <active-response> block in centralized agent.conf has no effect).
+  Detection-only phase: execd does not run response executables even if a
+  response is later defined in the dashboard.
+-->
+<ossec_config>
+  <active-response>
+    <disabled>yes</disabled>
+  </active-response>
+</ossec_config>
