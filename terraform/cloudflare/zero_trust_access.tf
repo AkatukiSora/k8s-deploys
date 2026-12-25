@@ -49,6 +49,25 @@ resource "cloudflare_zero_trust_access_application" "argocd" {
   policies = [{ id = "8dc73b2a-7bb3-4661-bb75-70854271f7d1" }, { id = "924266a4-23fa-486d-b032-09f66b882327" }]
 }
 
+resource "cloudflare_zero_trust_access_application" "hermes" {
+  account_id                 = local.account_id
+  allowed_idps               = ["dfba064a-a45b-4be7-b8b4-10b98a3ba3a9"]
+  app_launcher_visible       = true
+  auto_redirect_to_identity  = true
+  domain                     = "hermes.sora-lab.dev"
+  enable_binding_cookie      = false
+  http_only_cookie_attribute = true
+  name                       = "hermes"
+  options_preflight_bypass   = true
+  session_duration           = "24h"
+  type                       = "self_hosted"
+  destinations = [{
+    type = "public"
+    uri  = "hermes.sora-lab.dev"
+  }]
+  policies = [{ id = cloudflare_zero_trust_access_policy.sora_lab_auth_hermes.id }]
+}
+
 resource "cloudflare_zero_trust_access_group" "owner_allow" {
   account_id = local.account_id
   name       = "owner allow"
@@ -143,6 +162,24 @@ resource "cloudflare_zero_trust_access_policy" "sora_lab_auth_argocd" {
     oidc = {
       claim_name           = "groups"
       claim_value          = "app:cloudflare:resource:argocd:access"
+      identity_provider_id = "dfba064a-a45b-4be7-b8b4-10b98a3ba3a9"
+    }
+  }]
+}
+
+resource "cloudflare_zero_trust_access_policy" "sora_lab_auth_hermes" {
+  account_id = local.account_id
+  decision   = "allow"
+  name       = "Sora-lab auth Hermes"
+  include = [{
+    login_method = {
+      id = "dfba064a-a45b-4be7-b8b4-10b98a3ba3a9"
+    }
+  }]
+  require = [{
+    oidc = {
+      claim_name           = "groups"
+      claim_value          = "app:cloudflare:resource:hermes:access"
       identity_provider_id = "dfba064a-a45b-4be7-b8b4-10b98a3ba3a9"
     }
   }]
