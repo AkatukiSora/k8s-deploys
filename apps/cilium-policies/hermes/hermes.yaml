@@ -8,6 +8,15 @@ spec:
     matchLabels:
       app.kubernetes.io/instance: hermes
       app.kubernetes.io/name: hermes
+  ingress:
+  - fromEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: cloudflare-tunnel-ingress-controller
+        app: controlled-cloudflared-connector
+    toPorts:
+    - ports:
+      - port: '9120'
+        protocol: TCP
   egress:
   - toEndpoints:
     - matchLabels:

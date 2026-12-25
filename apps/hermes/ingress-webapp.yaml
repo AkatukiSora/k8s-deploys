@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hermes-webapp
+  namespace: hermes
+  annotations:
+    kubernetes.io/ingress.class: cloudflare-tunnel
+    argocd.argoproj.io/sync-wave: "20"
+spec:
+  ingressClassName: cloudflare-tunnel
+  rules:
+    - host: hermes.sora-lab.dev
+      http:
+        paths:
+          # The Cloudflare Tunnel operator does not support Exact path types.
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hermes-webapp
+                port:
+                  number: 9120

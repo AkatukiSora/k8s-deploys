@@ -202,3 +202,24 @@ mcp_servers:
       enabled: false
     headers:
       Authorization: "Bearer ${env:CONTEXT7_API_KEY}"
+# Hermes Webapp for the Desktop and Mobile apps, the browser workspace and the
+# credential vault. Cloudflare Access admits the request at the edge; the gateway
+# then requires its own sign-in through Authentik (public PKCE client, no
+# secret). The listener binds the Pod network because the tunnel connector runs
+# in another namespace; allow-webapp-ingress limits port 9120 to that connector,
+# so trusting the Pod CIDR for forwarded headers cannot be reached by other
+# workloads.
+webapp:
+  enabled: true
+  host: 0.0.0.0
+  port: 9120
+  public_url: https://hermes.sora-lab.dev
+dashboard:
+  trusted_proxies:
+    - 10.245.0.0/16
+  oauth:
+    provider: self-hosted
+    self_hosted:
+      issuer: https://auth.akatuki-host.com/application/o/hermes/
+      client_id: hermes-webapp
+      scopes: openid profile email offline_access

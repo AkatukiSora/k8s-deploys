@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+  labels:
+    app.kubernetes.io/instance: hermes
+    app.kubernetes.io/name: hermes
+  name: hermes-webapp
+  namespace: hermes
+spec:
+  ports:
+    - name: webapp
+      port: 9120
+      protocol: TCP
+      targetPort: webapp
+  selector:
+    app.kubernetes.io/name: hermes
+  type: ClusterIP

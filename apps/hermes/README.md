@@ -13,8 +13,8 @@ must review and synchronize its resources before the workload starts.
   `v2026.9.7` image digest `sha256:63bfb6d732f49a55d453e801057273785cc61e0f6ee43db3fa2f2a79846301b7`;
   `vikunja-read-proxy` remains pinned to the `0.21.7` digest above. Do not
   replace any of these pins with a floating tag.
-- There is no Service, Ingress, dashboard, API exposure, host mount, or
-  privileged mode. The Discord gateway accepts only the users stored in the
+- The only public exposure is the Webapp (see [Webapp](#webapp)); there is no
+  other API exposure, host mount, or privileged mode. The Discord gateway accepts only the users stored in the
   1Password-managed `hermes-discord` Secret.
 - Kubernetes API observation is deliberately separate from GitHub access. The
   ServiceAccount remains `automountServiceAccountToken: false`; only the Hermes
@@ -337,6 +337,37 @@ the byte-exact rendered ConfigMap and the Deployment's reference to it.
 Activation requires manual Argo CD synchronization. Do not synchronize while
 Kanban workers are running: the changed ConfigMap name causes a `Recreate` rollout.
 To restore reviewed approvals, revert this change through Git and synchronize.
+
+## Webapp
+
+`https://hermes.sora-lab.dev` serves the Hermes Webapp, which the Desktop and
+Mobile apps, the browser workspace and the credential vault use. A request must
+pass two independent gates:
+
+1. Cloudflare Access admits the user at the edge (group
+   `app:cloudflare:resource:hermes:access`, defined in
+   `terraform/cloudflare/zero_trust_access.tf`).
+2. The gateway's own sign-in requires an Authentik login for the public PKCE
+   client `hermes-webapp` (group `app:hermes:user`, defined in the Authentik
+   Blueprint). The client has no secret, so no Secret item is needed.
+
+The path is Cloudflare Tunnel → `hermes-webapp` Service (9120) → gateway. The
+`allow-webapp-ingress` NetworkPolicy and the matching Cilium policies allow
+port 9120 only from the tunnel connector, which is why the gateway can trust
+forwarded headers from the Pod CIDR (`dashboard.trusted_proxies`).
+
+The settings live in the managed `config.yaml`, so they cannot drift.
+
+Prerequisites before merging, in this order:
+
+1. The Authentik Blueprint with the `hermes` provider and application is applied.
+2. The Cloudflare Access application for `hermes.sora-lab.dev` is applied.
+3. Merging the Hermes change restarts the Pod and starts the listener. Check
+   `hermes webapp --status` afterwards; without a working sign-in provider the
+   gateway refuses to serve the Webapp.
+
+Everyone who signs in acts as the single Hermes owner, so keep
+`app:hermes:user` limited to that owner.
 
 ## Google OAuth broker
 

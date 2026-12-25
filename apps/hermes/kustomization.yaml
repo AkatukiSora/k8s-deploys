@@ -6,6 +6,9 @@ resources:
   - serviceaccount.yaml
   - pvc.yaml
   - service-webhook.yaml
+  - service-webapp.yaml
+  - ingress-webapp.yaml
+  - networkpolicy-webapp-ingress.yaml
   - service-vikunja-read.yaml
   - rbac-vikunja-read-proxy.yaml
   - networkpolicy-vikunja-read-ingress.yaml
