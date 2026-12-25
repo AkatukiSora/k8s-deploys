@@ -11,6 +11,8 @@ controllers:
           capabilities:
             drop:
               - ALL
+        # why: the chart default (v3.2.0) lacks the fixes for the Immich security
+        # advisories; v3.4.2 contains them.
         image:
           tag: v3.4.2
         env:
