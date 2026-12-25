@@ -1,0 +1,100 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-omitted
+  namespace: default
+spec:
+  containers:
+    - name: app
+      image: "registry.example/app:stable"
+      securityContext:
+        privileged: false
+        runAsNonRoot: true
+        capabilities:
+          drop: [ALL]
+      resources:
+        requests: {cpu: "10m", memory: "16Mi"}
+        limits: {cpu: "100m", memory: "64Mi"}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-false
+  namespace: default
+spec:
+  hostNetwork: false
+  hostPID: false
+  hostIPC: false
+  containers: [{name: app, image: "registry.example/app:stable"}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-true
+  namespace: default
+spec:
+  hostNetwork: true
+  containers: [{name: app, image: "registry.example/app:stable"}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-true-kube-system
+  namespace: kube-system
+spec:
+  hostNetwork: true
+  containers: [{name: app, image: "registry.example/app:stable"}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-true-kube-public
+  namespace: kube-public
+spec:
+  hostPID: true
+  containers: [{name: app, image: "registry.example/app:stable"}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-true-kube-node-lease
+  namespace: kube-node-lease
+spec:
+  hostIPC: true
+  containers: [{name: app, image: "registry.example/app:stable"}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-true-argocd
+  namespace: argocd
+spec:
+  hostNetwork: true
+  containers: [{name: app, image: "registry.example/app:stable"}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-true-monitoring
+  namespace: monitoring
+spec:
+  hostPID: true
+  containers: [{name: app, image: "registry.example/app:stable"}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-true-kyverno
+  namespace: kyverno
+spec:
+  hostIPC: true
+  containers: [{name: app, image: "registry.example/app:stable"}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-true-trivy-system
+  namespace: trivy-system
+spec:
+  hostNetwork: true
+  containers: [{name: app, image: "registry.example/app:stable"}]

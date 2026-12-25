@@ -1,0 +1,19 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: cel-audit-require-requests-limits
+policies:
+  - ../../policies/audit-require-requests-limits.yaml
+resources:
+  - ../../../e2e/fixtures/audit-require-requests-limits.yaml
+results:
+  - isValidatingPolicy: true
+    policy: audit-require-requests-limits
+    kind: Pod
+    resources: [default/resources-nonempty, default/resources-zero-quantity]
+    result: pass
+  - isValidatingPolicy: true
+    policy: audit-require-requests-limits
+    kind: Pod
+    resources: [default/resources-missing, default/resources-empty]
+    result: fail

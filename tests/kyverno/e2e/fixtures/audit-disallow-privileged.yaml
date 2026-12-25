@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: privileged-context-missing
+  namespace: default
+spec:
+  containers: [{name: app, image: "registry.example/app:stable"}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: privileged-context-empty
+  namespace: default
+spec:
+  containers:
+    - name: app
+      image: "registry.example/app:stable"
+      securityContext: {}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: privileged-explicit-false
+  namespace: default
+spec:
+  containers:
+    - name: app
+      image: "registry.example/app:stable"
+      securityContext: {privileged: false}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: privileged-explicit-true
+  namespace: default
+spec:
+  containers:
+    - name: app
+      image: "registry.example/app:stable"
+      securityContext: {privileged: true}

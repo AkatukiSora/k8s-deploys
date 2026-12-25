@@ -1,0 +1,24 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: cel-coder-worker-sandbox-postmutation-validation
+policies:
+  - ../../policies/coder-worker-sandbox.yaml
+resources:
+  - ../../../e2e/fixtures/coder-worker-sandbox-postmutation.yaml
+results:
+  - isValidatingPolicy: true
+    policy: coder-worker-sandbox
+    kind: Pod
+    resources: [coder-worker/coder-defaulted-mutated, coder-worker/coder-localhost-profile, coder-worker/coder-init-localhost-profile, coder-worker/coder-ephemeral-out-of-scope]
+    result: pass
+  - isValidatingPolicy: true
+    policy: coder-worker-sandbox
+    kind: Pod
+    resources: [coder-worker/coder-unconfined, coder-worker/coder-missing-memory-limit]
+    result: fail
+  - isValidatingPolicy: true
+    policy: coder-worker-sandbox
+    kind: Pod
+    resources: [default/coder-outside-namespace]
+    result: skip

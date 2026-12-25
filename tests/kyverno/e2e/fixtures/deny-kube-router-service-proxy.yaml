@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: kube-router
+  namespace: kube-system
+spec:
+  selector: {matchLabels: {app: fixture}}
+  template:
+    metadata: {labels: {app: fixture}}
+    spec:
+      containers: [{name: fixture, image: "registry.example/fixture:stable"}]
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: another-daemonset
+  namespace: kube-system
+spec:
+  selector: {matchLabels: {app: fixture}}
+  template:
+    metadata: {labels: {app: fixture}}
+    spec:
+      containers: [{name: fixture, image: "registry.example/fixture:stable"}]
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: kube-router
+  namespace: default
+spec:
+  selector: {matchLabels: {app: fixture}}
+  template:
+    metadata: {labels: {app: fixture}}
+    spec:
+      containers: [{name: fixture, image: "registry.example/fixture:stable"}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kube-router
+  namespace: kube-system
+spec:
+  selector: {matchLabels: {app: fixture}}
+  template:
+    metadata: {labels: {app: fixture}}
+    spec:
+      containers: [{name: fixture, image: "registry.example/fixture:stable"}]

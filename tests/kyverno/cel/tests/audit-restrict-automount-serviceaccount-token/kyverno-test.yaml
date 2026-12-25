@@ -1,0 +1,19 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: cel-audit-restrict-automount-serviceaccount-token
+policies:
+  - ../../policies/audit-restrict-automount-serviceaccount-token.yaml
+resources:
+  - ../../../e2e/fixtures/audit-restrict-automount-serviceaccount-token.yaml
+results:
+  - isValidatingPolicy: true
+    policy: audit-restrict-automount-serviceaccount-token
+    kind: Pod
+    resources: [default/automount-omitted, default/automount-false]
+    result: pass
+  - isValidatingPolicy: true
+    policy: audit-restrict-automount-serviceaccount-token
+    kind: Pod
+    resources: [default/automount-true]
+    result: fail

@@ -1,0 +1,49 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: legacy-coder-worker-sandbox-validation-postmutation
+policies:
+  - ../../../../../apps/security/kyverno-policies/enforce/coder-worker-sandbox.yaml
+resources:
+  - ../../../e2e/fixtures/coder-worker-sandbox-postmutation.yaml
+results:
+  - policy: coder-worker-sandbox
+    rule: require-gvisor-runtime
+    kind: Pod
+    resources: [coder-worker/coder-defaulted-mutated, coder-worker/coder-localhost-profile, coder-worker/coder-unconfined, coder-worker/coder-missing-memory-limit, coder-worker/coder-init-localhost-profile, coder-worker/coder-ephemeral-out-of-scope]
+    result: pass
+  - policy: coder-worker-sandbox
+    rule: require-gvisor-runtime
+    kind: Pod
+    resources: [default/coder-outside-namespace]
+    result: skip
+  - policy: coder-worker-sandbox
+    rule: require-seccomp
+    kind: Pod
+    resources: [coder-worker/coder-defaulted-mutated, coder-worker/coder-localhost-profile, coder-worker/coder-missing-memory-limit, coder-worker/coder-init-localhost-profile, coder-worker/coder-ephemeral-out-of-scope]
+    result: pass
+  - policy: coder-worker-sandbox
+    rule: require-seccomp
+    kind: Pod
+    resources: [coder-worker/coder-unconfined]
+    result: fail
+  - policy: coder-worker-sandbox
+    rule: require-seccomp
+    kind: Pod
+    resources: [default/coder-outside-namespace]
+    result: skip
+  - policy: coder-worker-sandbox
+    rule: require-resource-limits
+    kind: Pod
+    resources: [coder-worker/coder-defaulted-mutated, coder-worker/coder-localhost-profile, coder-worker/coder-unconfined, coder-worker/coder-init-localhost-profile, coder-worker/coder-ephemeral-out-of-scope]
+    result: pass
+  - policy: coder-worker-sandbox
+    rule: require-resource-limits
+    kind: Pod
+    resources: [coder-worker/coder-missing-memory-limit]
+    result: fail
+  - policy: coder-worker-sandbox
+    rule: require-resource-limits
+    kind: Pod
+    resources: [default/coder-outside-namespace]
+    result: skip

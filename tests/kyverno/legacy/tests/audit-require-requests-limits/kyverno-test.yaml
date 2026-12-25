@@ -1,0 +1,19 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: legacy-audit-require-requests-limits
+policies:
+  - ../../../../../apps/security/kyverno-policies/audit/require-requests-limits.yaml
+resources:
+  - ../../../e2e/fixtures/audit-require-requests-limits.yaml
+results:
+  - policy: audit-require-requests-limits
+    rule: resources-required
+    kind: Pod
+    resources: [default/resources-nonempty, default/resources-zero-quantity]
+    result: pass
+  - policy: audit-require-requests-limits
+    rule: resources-required
+    kind: Pod
+    resources: [default/resources-missing, default/resources-empty]
+    result: fail

@@ -1,0 +1,19 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: legacy-audit-restrict-automount-serviceaccount-token
+policies:
+  - ../../../../../apps/security/kyverno-policies/audit/restrict-automount-serviceaccount-token.yaml
+resources:
+  - ../../../e2e/fixtures/audit-restrict-automount-serviceaccount-token.yaml
+results:
+  - policy: audit-restrict-automount-serviceaccount-token
+    rule: automount-sa-token
+    kind: Pod
+    resources: [default/automount-omitted, default/automount-false]
+    result: pass
+  - policy: audit-restrict-automount-serviceaccount-token
+    rule: automount-sa-token
+    kind: Pod
+    resources: [default/automount-true]
+    result: fail
