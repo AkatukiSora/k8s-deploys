@@ -218,7 +218,6 @@ dashboard:
   trusted_proxies:
     - 10.245.0.0/16
   oauth:
-    provider: self-hosted
     self_hosted:
       issuer: https://auth.akatuki-host.com/application/o/hermes/
       client_id: hermes-webapp
