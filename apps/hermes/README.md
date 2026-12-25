@@ -341,15 +341,12 @@ To restore reviewed approvals, revert this change through Git and synchronize.
 ## Webapp
 
 `https://hermes.sora-lab.dev` serves the Hermes Webapp, which the Desktop and
-Mobile apps, the browser workspace and the credential vault use. A request must
-pass two independent gates:
-
-1. Cloudflare Access admits the user at the edge (group
-   `app:cloudflare:resource:hermes:access`, defined in
-   `terraform/cloudflare/zero_trust_access.tf`).
-2. The gateway's own sign-in requires an Authentik login for the public PKCE
-   client `hermes-webapp` (group `app:hermes:user`, defined in the Authentik
-   Blueprint). The client has no secret, so no Secret item is needed.
+Mobile apps, the browser workspace and the credential vault use. Access is
+gated by Authentik only: the gateway's own sign-in requires a login for the
+public PKCE client `hermes-webapp` (group `app:hermes:user`, defined in the
+Authentik Blueprint). The client has no secret, so no Secret item is needed.
+Cloudflare Access is deliberately not placed in front, because the native apps
+cannot pass its browser login.
 
 The path is Cloudflare Tunnel → `hermes-webapp` Service (9120) → gateway. The
 `allow-webapp-ingress` NetworkPolicy and the matching Cilium policies allow
@@ -361,8 +358,7 @@ The settings live in the managed `config.yaml`, so they cannot drift.
 Prerequisites before merging, in this order:
 
 1. The Authentik Blueprint with the `hermes` provider and application is applied.
-2. The Cloudflare Access application for `hermes.sora-lab.dev` is applied.
-3. Merging the Hermes change restarts the Pod and starts the listener. Check
+2. Merging the Hermes change restarts the Pod and starts the listener. Check
    `hermes webapp --status` afterwards; without a working sign-in provider the
    gateway refuses to serve the Webapp.
 
