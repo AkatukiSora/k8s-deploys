@@ -10,10 +10,6 @@ vikunja:
         - ALL
     runAsNonRoot: true
 
-  image:
-    # Vikunja 2.6.0; chart v2.3.0 declares the matching appVersion.
-    tag: 2.6.0
-
   # The chart's default probes use timeoutSeconds: 1 and no startup probe.
   # Vikunja runs database migrations at start-up, and on a busy node a 1 s
   # timeout turns a slow response into a restart loop (each restart re-runs

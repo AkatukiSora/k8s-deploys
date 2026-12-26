@@ -1,5 +1,7 @@
 image:
   repository: influxdb
+  # why: the chart default (2.7.4-alpine) is older than the 2.10 data already
+  # on the volume; InfluxDB does not support downgrading.
   tag: 2.10.3-alpine
   pullPolicy: IfNotPresent
   ## If specified, use these secrets to access the images
