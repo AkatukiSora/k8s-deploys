@@ -116,7 +116,7 @@ spec:
               chmod 0440 "$state/.complete.tmp"
               mv "$state/.complete.tmp" "$state/.complete"
               sync
-          image: "nousresearch/hermes-agent:v1.0.3@sha256:a573bcc2879965f535d2f4be4dae7165df041f162872afde5ad5d87064682761"
+          image: "nousresearch/hermes-agent:v1.1.0@sha256:33935c28e77a282086c6e976adb9887221b846fa7f8ef775a93b8b5d47f0c84e"
           imagePullPolicy: IfNotPresent
           resources:
             limits:
@@ -208,7 +208,7 @@ spec:
                 mv "$gh_tmp" "$gh"
                 rm -rf "$archive" "$extract"
               fi
-          image: "nousresearch/hermes-agent:v1.0.3@sha256:a573bcc2879965f535d2f4be4dae7165df041f162872afde5ad5d87064682761"
+          image: "nousresearch/hermes-agent:v1.1.0@sha256:33935c28e77a282086c6e976adb9887221b846fa7f8ef775a93b8b5d47f0c84e"
           imagePullPolicy: IfNotPresent
           resources:
             limits:
@@ -262,7 +262,7 @@ spec:
               printf '%s  %s\n' "$kubectl_sha" "$temporary" | sha256sum -c -
               install -m 0555 "$temporary" "$kubectl"
               rm -f "$temporary"
-          image: "nousresearch/hermes-agent:v1.0.3@sha256:a573bcc2879965f535d2f4be4dae7165df041f162872afde5ad5d87064682761"
+          image: "nousresearch/hermes-agent:v1.1.0@sha256:33935c28e77a282086c6e976adb9887221b846fa7f8ef775a93b8b5d47f0c84e"
           imagePullPolicy: IfNotPresent
           resources:
             limits:
@@ -316,7 +316,7 @@ spec:
               printf '%s  %s\n' "$argocd_sha" "$temporary" | sha256sum -c -
               install -m 0555 "$temporary" "$argocd"
               rm -f "$temporary"
-          image: "nousresearch/hermes-agent:v1.0.3@sha256:a573bcc2879965f535d2f4be4dae7165df041f162872afde5ad5d87064682761"
+          image: "nousresearch/hermes-agent:v1.1.0@sha256:33935c28e77a282086c6e976adb9887221b846fa7f8ef775a93b8b5d47f0c84e"
           imagePullPolicy: IfNotPresent
           resources:
             limits:
@@ -367,7 +367,7 @@ spec:
 
               fetch_font NotoSansCJKjp-Regular.otf 68a3fc98800b2a27b371f2fb79991daf3633bd89309d4ffaa6946fd587f375b5
               fetch_font NotoSansCJKjp-Bold.otf e53dcb0dcb2922e45d01aae1ebd2f382bb81d4229b18b6b883bd170678af1f76
-          image: "nousresearch/hermes-agent:v1.0.3@sha256:a573bcc2879965f535d2f4be4dae7165df041f162872afde5ad5d87064682761"
+          image: "nousresearch/hermes-agent:v1.1.0@sha256:33935c28e77a282086c6e976adb9887221b846fa7f8ef775a93b8b5d47f0c84e"
           imagePullPolicy: IfNotPresent
           resources:
             limits:
@@ -447,7 +447,7 @@ spec:
               value: /opt/data/home/.cache/mise
             - name: MISE_STATE_DIR
               value: /opt/data/home/.local/state/mise
-          image: "nousresearch/hermes-agent:v1.0.3@sha256:a573bcc2879965f535d2f4be4dae7165df041f162872afde5ad5d87064682761"
+          image: "nousresearch/hermes-agent:v1.1.0@sha256:33935c28e77a282086c6e976adb9887221b846fa7f8ef775a93b8b5d47f0c84e"
           imagePullPolicy: IfNotPresent
           resources:
             limits:
@@ -481,7 +481,7 @@ spec:
           args:
             - gateway
             - run
-          image: "nousresearch/hermes-agent:v1.0.3@sha256:a573bcc2879965f535d2f4be4dae7165df041f162872afde5ad5d87064682761"
+          image: "nousresearch/hermes-agent:v1.1.0@sha256:33935c28e77a282086c6e976adb9887221b846fa7f8ef775a93b8b5d47f0c84e"
           imagePullPolicy: IfNotPresent
           env:
             - name: DISCORD_BOT_TOKEN
@@ -651,7 +651,7 @@ spec:
           command:
             - python3
             - /opt/vikunja-adapter/server.py
-          image: "nousresearch/hermes-agent:v1.0.3@sha256:a573bcc2879965f535d2f4be4dae7165df041f162872afde5ad5d87064682761"
+          image: "nousresearch/hermes-agent:v1.1.0@sha256:33935c28e77a282086c6e976adb9887221b846fa7f8ef775a93b8b5d47f0c84e"
           imagePullPolicy: IfNotPresent
           env:
             - name: VIKUNJA_BASE_URL
@@ -702,7 +702,7 @@ spec:
               readOnly: true
         - name: vikunja-read-proxy
           command: ["python3", "/opt/vikunja-read-proxy/server.py"]
-          image: "nousresearch/hermes-agent:v1.0.3@sha256:a573bcc2879965f535d2f4be4dae7165df041f162872afde5ad5d87064682761"
+          image: "nousresearch/hermes-agent:v1.1.0@sha256:33935c28e77a282086c6e976adb9887221b846fa7f8ef775a93b8b5d47f0c84e"
           ports:
             - name: vikunja-read
               containerPort: 8793
@@ -729,7 +729,7 @@ spec:
           command:
             - /bin/sh
             - /opt/hermes-tools/token-broker.sh
-          image: "nousresearch/hermes-agent:v1.0.3@sha256:a573bcc2879965f535d2f4be4dae7165df041f162872afde5ad5d87064682761"
+          image: "nousresearch/hermes-agent:v1.1.0@sha256:33935c28e77a282086c6e976adb9887221b846fa7f8ef775a93b8b5d47f0c84e"
           imagePullPolicy: IfNotPresent
           env:
             - name: GITHUB_APP_ID
