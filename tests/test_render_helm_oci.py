@@ -135,7 +135,9 @@ spec:
                 self.assertEqual(rendered, HELM_MANIFEST)
                 self.assertEqual(len(commands), 1)
                 self.assertEqual(commands[0][3], f"{repo_url.rstrip('/')}/{chart}" if repo_url.startswith("oci://") else chart)
-                self.assertEqual(commands[0][7:], expected_arguments)
+                self.assertIn("--kube-version", commands[0])
+                self.assertEqual(commands[0][commands[0].index("--api-versions") + 1], "networking.k8s.io/v1/Ingress")
+                self.assertEqual(commands[0][-len(expected_arguments):], expected_arguments)
 
     def test_native_oci_chart_digest_uses_digest_reference_without_version_flag(self):
         with tempfile.TemporaryDirectory() as directory:
