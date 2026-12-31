@@ -1,0 +1,30 @@
+# The Kyverno webhook excludes kube-system. Scope this guard at the API
+# server so a controller outage cannot block unrelated system workloads.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: deny-kube-router-service-proxy
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [daemonsets]
+  matchConditions:
+    - name: kube-system-kube-router
+      expression: request.namespace == 'kube-system' && object.metadata.name == 'kube-router'
+  validations:
+    - expression: "false"
+      message: Talos manages kube-proxy. Plan a service proxy migration before deploying kube-system/kube-router.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: deny-kube-router-service-proxy
+spec:
+  policyName: deny-kube-router-service-proxy
+  validationActions: [Deny]
