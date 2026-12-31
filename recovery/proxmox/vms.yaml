@@ -1,0 +1,35 @@
+---
+# Keep the existing Proxmox names, including the control-plane spelling.
+talos_vms:
+  c1: {vmid: 2501, name: k8s-ctrol-1, host: node1, profile: control}
+  c2: {vmid: 2502, name: k8s-ctrol-2, host: node1, profile: control}
+  c3: {vmid: 2503, name: k8s-ctrol-3, host: node1, profile: control}
+  w1: {vmid: 2531, name: k8s-worker-1, host: node1, profile: worker}
+  w2: {vmid: 2532, name: k8s-worker-2, host: node1, profile: worker}
+  w3: {vmid: 2533, name: k8s-worker-3, host: node1, profile: worker}
+  w4: {vmid: 2534, name: k8s-worker-4-avx, host: node2, profile: avx}
+
+profiles:
+  control:
+    cpu: x86-64-v2-AES
+    cores: 4
+    memory: 10240
+    disk_gib: 64
+    # Only c3's exSrv interface has no firewall flag in the original config.
+    net1: "virtio,bridge=exSrv{{ '' if talos_node == 'c3' else ',firewall=1' }}"
+    net2: virtio,bridge=ceph,firewall=1,mtu=9000
+  worker:
+    cpu: x86-64-v2-AES
+    cores: 8
+    memory: 16384
+    disk_gib: 96
+    disk_options: ",aio=io_uring,cache=writeback"
+    net1: virtio,bridge=ceph,firewall=1,mtu=9000
+    net2: virtio,bridge=lb10,firewall=1,mtu=9000
+  avx:
+    cpu: x86-64-v3
+    cores: 4
+    memory: 6144
+    disk_gib: 32
+    net1: virtio,bridge=ceph,firewall=1,mtu=9000
+    net2: virtio,bridge=lb10,firewall=1,mtu=9000

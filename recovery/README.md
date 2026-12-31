@@ -58,7 +58,7 @@ find "$work/plan" -type f | sort
 
 ## 2. Talos とデータ復旧に必要な基盤
 
-1. 必要なら空の VM を用意する。
+1. 必要なら [Proxmox の VM 作成](proxmox/README.md)で空の VM を用意する。
    [Talos の新規構築](../talos/README.md#クラスタ全損時の新規構築)で Secure Boot、vTPM、ネットワーク、
    control plane と worker を再構築する。新規クラスタで Talos の bootstrap は一度だけ。
    管理端末の kubeconfig を新クラスタ専用とし、外部からの流入と旧クラスタからの書き込みを遮断する。
