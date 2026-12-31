@@ -11,7 +11,7 @@ etcd を復元せず、Talos と Git と外部バックアップから再構築�
 - 旧クラスタの書き込みを止め、外部公開・ワーカー・バックアップ・prune の再開を防ぐ。
   クラスタが生きている場合はこの手順を開始せず、既存データを保全する。
   B2 の lifecycle と Restic の保持対象を確認し、選択した復旧点を保護する。
-- 保護対象とクラスタ外の鍵・認証情報を確認する。
+- [保護対象とクラスタ外の前提](../docs/k8s-backup-scope.md)を確認する。
   Git の復旧元 commit、外部 repo の revision、チャート、DB イメージ、選択した snapshot ID、
   base backup ID、WAL 終端、実際の復旧時刻を記録する。可変ブランチは事故時の版に固定する。
 - 事故前の定義を使う。`restore-data` の退役以前の版は、[退役手順](../docs/retire-restore-data.md)
@@ -211,7 +211,7 @@ kubectl get clusters.postgresql.cnpg.io -A
 ```
 
 8 件それぞれ `readyInstances == spec.instances`、リカバリ時刻、DB 名・所有者、テーブル、
-拡張、アプリ接続用ロールを確認する。事故前の記録と実データを照合する。
+拡張、アプリ接続用ロールを確認する。[照合表](../docs/k8s-backup-scope.md)で実データを確認する。
 物理復元は DB クラスタ全体を戻す。bootstrap の `app` は必ずしも実際に使われる DB 名ではない。
 [CNPG の復旧時の認証情報](https://cloudnative-pg.io/docs/devel/recovery/)に従って、
 昇格後のアプリ用ロールと Secret の対応を確認する。Immich は `immich` ロールを使用するため、
@@ -257,7 +257,7 @@ test "$refs" = 0
 3. Git の版と外部 repo の参照を再確認する。監視 CRD、必要な Namespace とネットワーク許可、
    旧 Sealed Secrets の鍵または再暗号化したデータを整える。全体の Cilium ポリシー適用後に
    DNS・B2・API・1Password・PostgreSQL 接続を再確認する。Nextcloud の PreSync が使う
-   VolumeSnapshot と CNPG Backup、Coder 用の gVisor、Admission 制御
+   VolumeSnapshot と CNPG Backup、Coder 用の gVisor、[Admission 制御](../docs/kyverno-migration.md)
    も先に確認する。Authentik を先頭に、アプリを個別に起動し検証する。外部公開は最後。
 4. 一時的な root mover 用 annotation は monitoring から外す。influxdb は通常の RS にも必要。
    アプリの書き込み、復元先 PVC の UID、所有権を再確認する。定期バックアップの停止を Git で解除し、
