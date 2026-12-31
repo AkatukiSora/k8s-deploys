@@ -1,0 +1,174 @@
+---
+- name: Prepare one fresh Talos VM through Proxmox node1
+  hosts: node1
+  gather_facts: false
+  vars_files:
+    - vms.yaml
+  vars:
+    pve_mode: plan
+    vm: "{{ talos_vms[talos_node] }}"
+    profile: "{{ profiles[vm.profile] }}"
+    node_api: "/nodes/{{ vm.host }}"
+    rbd_api: "{{ node_api }}/storage/ceph_rbd"
+    create_argv:
+      - pvesh
+      - create
+      - "{{ node_api }}/qemu"
+      - --vmid
+      - "{{ vm.vmid }}"
+      - --name
+      - "{{ vm.name }}"
+      - --start
+      - "0"
+      - --onboot
+      - "0"
+      - --ostype
+      - l26
+      - --agent
+      - "1"
+      - --bios
+      - ovmf
+      - --machine
+      - q35
+      - --sockets
+      - "1"
+      - --cpu
+      - "{{ profile.cpu }}"
+      - --cores
+      - "{{ profile.cores }}"
+      - --memory
+      - "{{ profile.memory }}"
+      - --scsihw
+      - virtio-scsi-single
+      - --scsi0
+      - "ceph_rbd:{{ profile.disk_gib }},discard=on,iothread=1{{ profile.disk_options | default('') }}"
+      - --efidisk0
+      - ceph_rbd:1,efitype=4m,pre-enrolled-keys=0
+      - --tpmstate0
+      - ceph_rbd:1,version=v2.0
+      - --ide2
+      - none,media=cdrom
+      - --boot
+      - "order=scsi0;ide2{{ '' if talos_node == 'w4' else ';net0' }}"
+      - --net0
+      - virtio,bridge=k8s,firewall=1
+      - --net1
+      - "{{ profile.net1 }}"
+      - --net2
+      - "{{ profile.net2 }}"
+      - --output-format
+      - json
+  tasks:
+    - name: Select one reviewed machine and operation
+      ansible.builtin.assert:
+        that:
+          - talos_node | default('') in talos_vms
+          - pve_mode in ['plan', 'preflight', 'create']
+          - talos_vms.values() | map(attribute='vmid') | unique | length == talos_vms | length
+          - pve_mode != 'create' or confirm_new_vmid | default('') | string == vm.vmid | string
+        fail_msg: Select one talos_node. Creation also requires the matching confirm_new_vmid.
+
+    - name: Show the exact argument list without connecting to Proxmox
+      ansible.builtin.debug:
+        var: create_argv
+
+    - name: Check the shared cluster before allocation
+      when: pve_mode in ['preflight', 'create']
+      block:
+        - name: Read all VM and container IDs across both hosts
+          ansible.builtin.command:
+            argv: [pvesh, get, /cluster/resources, --type, vm, --output-format, json]
+          register: guests
+          changed_when: false
+          check_mode: false
+
+        - name: Check for surviving boot, EFI or TPM volumes
+          ansible.builtin.command:
+            argv: [pvesh, get, "{{ rbd_api }}/content", --vmid, "{{ vm.vmid }}", --output-format, json]
+          register: volumes
+          changed_when: false
+          check_mode: false
+
+        - name: Read storage status on the target host
+          ansible.builtin.command:
+            argv: [pvesh, get, "{{ rbd_api }}/status", --output-format, json]
+          register: storage
+          changed_when: false
+          check_mode: false
+
+        - name: List available bridges including SDN
+          ansible.builtin.command:
+            argv: [pvesh, get, "{{ node_api }}/network", --type, any_bridge, --output-format, json]
+          register: network
+          changed_when: false
+          check_mode: false
+
+        - name: Check the target storage and networks
+          vars:
+            rbd: "{{ storage.stdout | from_json }}"
+            bridges: "{{ network.stdout | from_json | map(attribute='iface') | list }}"
+          ansible.builtin.assert:
+            that:
+              - rbd.active | bool
+              - rbd.type == 'rbd'
+              - rbd.avail | int > (profile.disk_gib + 1) * 1024 ** 3
+              - "['k8s', 'ceph', 'exSrv' if vm.profile == 'control' else 'lb10'] is subset(bridges)"
+
+        - name: Refuse occupied IDs and existing disks
+          ansible.builtin.assert:
+            that:
+              - vm.vmid not in (guests.stdout | from_json | map(attribute='vmid') | map('int') | list)
+              - vm.name not in (guests.stdout | from_json | selectattr('name', 'defined') | map(attribute='name') | list)
+              - volumes.stdout | from_json | length == 0
+            fail_msg: Check the existing guest and surviving volumes. Nothing was changed.
+
+    - name: Allocate a new stopped VM only on explicit request
+      when: pve_mode == 'create' and not ansible_check_mode
+      block:
+        - name: Create without overwriting, attaching existing disks, starting or registering for HA
+          ansible.builtin.command:
+            argv: "{{ create_argv | map('string') | list }}"
+          register: creation
+          changed_when: true
+
+        - name: Follow the Proxmox task to completion
+          ansible.builtin.command:
+            argv: [pvesh, get, "{{ node_api }}/tasks/{{ creation.stdout | from_json }}/status", --output-format, json]
+          register: result
+          changed_when: false
+          until: (result.stdout | from_json).status == 'stopped'
+          retries: 60
+          delay: 5
+
+        - name: Check the task result before manual ISO installation
+          ansible.builtin.assert:
+            that: (result.stdout | from_json).exitstatus == 'OK'
+
+        - name: Read back the new VM configuration
+          ansible.builtin.command:
+            argv: [pvesh, get, "{{ node_api }}/qemu/{{ vm.vmid }}/config", --output-format, json]
+          register: created
+          changed_when: false
+          no_log: true
+
+        - name: Confirm the VM, its devices and the disabled startup setting
+          vars:
+            config: "{{ created.stdout | from_json }}"
+          ansible.builtin.assert:
+            that:
+              - config.name == vm.name
+              - config.memory | int == profile.memory
+              - config.cores | int == profile.cores
+              - config.cpu == profile.cpu
+              - not (config.onboot | default(false) | bool)
+              - config.bios == 'ovmf'
+              - config.machine == 'q35'
+              - config.scsi0.startswith('ceph_rbd:')
+              - "('size=' ~ profile.disk_gib ~ 'G') in config.scsi0.split(',')"
+              - config.efidisk0.startswith('ceph_rbd:')
+              - "'efitype=4m' in config.efidisk0.split(',')"
+              - config.tpmstate0.startswith('ceph_rbd:')
+              - "'version=v2.0' in config.tpmstate0.split(',')"
+              - "['bridge=k8s', 'firewall=1'] is subset(config.net0.split(','))"
+              - profile.net1.split(',')[1:] is subset(config.net1.split(','))
+              - profile.net2.split(',')[1:] is subset(config.net2.split(','))

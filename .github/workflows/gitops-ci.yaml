@@ -125,6 +125,13 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install --quiet pyyaml==6.0.2
+      - name: Render Talos VM plans offline
+        working-directory: recovery/proxmox
+        run: |
+          pip install --quiet ansible-core==2.21.4
+          for node in c1 c2 c3 w1 w2 w3 w4; do
+            ansible-playbook -i inventory.ini -c local --check talos-vm.yaml -e "talos_node=${node}" -e pve_mode=plan
+          done
       - name: Download and verify Prometheus promtool
         env:
           PROMTOOL_VERSION: "3.16.0"
