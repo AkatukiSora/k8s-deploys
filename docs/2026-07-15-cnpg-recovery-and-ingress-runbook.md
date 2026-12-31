@@ -1,5 +1,11 @@
 # CNPG Recovery And External Ingress Runbook
 
+> Historical incident notes. For a new recovery use [the current runbook](../recovery/README.md).
+> The five-cluster inventory, single-instance checks and archive reattachment below
+> describe the July incident only. Never reapply the old restore Application.
+> VolSync can report Successful without restoring any files. The July Vikunja
+> destination reported no eligible snapshot. Verify the selected ID and contents.
+
 Updated: 2026-07-15 UTC
 
 ## Scope

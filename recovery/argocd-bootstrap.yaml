@@ -1,0 +1,12 @@
+# First install only. The steady-state Application preserves these objects.
+configs:
+  secret:
+    createSecret: true
+  cm:
+    oidc.config: ""
+redis:
+  existingSecret: ""
+  serviceAccount:
+    create: true
+redisSecretInit:
+  enabled: true

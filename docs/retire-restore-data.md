@@ -36,25 +36,11 @@ kubectl get ns immich immich-postgres vikunja influxdb monitoring -o custom-colu
 
 保存するのは上記の名前、UID、PV 名、状態と snapshot 選択・空振りの判定。生ログを Git に置かない。
 RD の manual と lastManualSync が一致し、実行が終了して mover の Pod/Job がないこと。
-Vikunja は退役前にも DB のファイル参照を確認する。
+Vikunja は退役前にも [DB のファイル参照](../recovery/README.md#vikunja-の空-pvc-を使う条件)を確認する。
 参照が増えていれば実ファイルと現在のバックアップを照合する。説明できない欠落があれば
 証跡と PVC を残して退役を止める。旧 RD は再実行しない。
 本番の確認対象は `immich-library`、`vikunja-data`、
 `influx-db-influxdb2`、`prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0`。
-
-以下は Vikunja の DB を読み取り専用で照合する。0 件以外の場合は上記の確認に進み、SQL エラー時は中断する。
-
-```bash
-primary=$(kubectl -n vikunja get cluster.postgresql.cnpg.io vikunja-postgres -o jsonpath='{.status.currentPrimary}')
-refs=$(kubectl -n vikunja exec "$primary" -c postgres -- psql -XAtq -v ON_ERROR_STOP=1 -d vikunja -c '
-  BEGIN READ ONLY;
-  SELECT (SELECT count(*) FROM files) + (SELECT count(*) FROM task_attachments)
-       + (SELECT count(*) FROM projects WHERE background_file_id > 0)
-       + (SELECT count(*) FROM users WHERE avatar_file_id > 0 OR export_file_id > 0)
-       + (SELECT count(*) FROM tasks WHERE cover_image_attachment_id > 0);
-  COMMIT;')
-test "$refs" = 0
-```
 
 ## 段階と停止条件
 
