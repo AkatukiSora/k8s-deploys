@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import os
 import re
 import subprocess
 import sys
@@ -50,7 +51,13 @@ def expand_braces(pattern: str) -> list[str]:
 
 
 def render_helm(chart: str, release: str, namespace: str, values: list[str], extra: list[str]) -> str:
-    cmd = ["helm", "template", release, chart, "--namespace", namespace, "--include-crds", *extra]
+    # The InfluxDB chart tests the complete Kind, which helm template omits
+    # from its offline capabilities and would otherwise render a removed API.
+    cmd = [
+        "helm", "template", release, chart, "--namespace", namespace, "--include-crds",
+        "--kube-version", os.environ.get("KUBERNETES_VERSION", "1.36.2"),
+        "--api-versions", "networking.k8s.io/v1/Ingress", *extra,
+    ]
     for value_file in values:
         cmd += ["--values", value_file]
     return run(cmd)

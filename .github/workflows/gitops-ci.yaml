@@ -21,6 +21,8 @@ env:
   HELM_VERSION: v3.19.0
   KUSTOMIZE_VERSION: v5.7.1
   KUBECONFORM_VERSION: v0.6.7
+  KUBERNETES_VERSION: "1.36.2"
+  KUBERNETES_OPENAPI_SHA256: dcede2063da1d7ad62ecb5af8adb6d7fabd0b52385a7fa0048afb491dac90450
   CRANE_VERSION: v0.20.6
 
 jobs:
@@ -70,13 +72,30 @@ jobs:
         continue-on-error: true
         run: python pr/.github/scripts/render.py render base out/base
 
-      - name: Validate rendered manifests with kubeconform
+      - name: Check served APIs, ownership and required resource references
         run: |
-          kubeconform -summary -strict -ignore-missing-schemas \
+          set -euo pipefail
+          curl --retry 3 -fsSL "https://raw.githubusercontent.com/kubernetes/kubernetes/v${KUBERNETES_VERSION}/api/openapi-spec/swagger.json" -o out/swagger.json
+          printf '%s  %s\n' "${KUBERNETES_OPENAPI_SHA256}" out/swagger.json | sha256sum --check -
+          # These CRDs are registered by the Cilium operator at runtime.
+          cilium=$(python - <<'PY'
+          import yaml
+          sources = yaml.safe_load(open("pr/installs/cilium.yaml"))["spec"]["sources"]
+          print(next(s["targetRevision"] for s in sources if s.get("chart") == "cilium"))
+          PY
+          )
+          mkdir -p out/cilium
+          for resource in ciliumnetworkpolicies ciliumclusterwidenetworkpolicies; do
+            curl --retry 3 -fsSL "https://raw.githubusercontent.com/cilium/cilium/v${cilium}/pkg/k8s/apis/cilium.io/client/crds/v2/${resource}.yaml" -o "out/cilium/${resource}.yaml"
+          done
+          python pr/.github/scripts/check_dependencies.py pr out/pr out/swagger.json out/cilium out/schemas
+
+      - name: Validate root, Applications and rendered manifests with kubeconform
+        run: |
+          kubeconform -summary -strict -kubernetes-version "${KUBERNETES_VERSION}" \
+            -schema-location 'out/schemas/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
             -schema-location default \
-            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
-            -skip CustomResourceDefinition \
-            out/pr/*.yaml
+            pr/apps-root.yaml pr/installs/*.yaml out/pr/*.yaml
 
       - name: Summarize rendered diff
         run: |
