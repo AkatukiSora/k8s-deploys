@@ -8,4 +8,6 @@ spec:
     spec:
       containers:
         - name: snapshot-controller
+          # why: the upstream manifest at ref v8.7.1 still references the
+          # snapshot-controller v8.6.0 image; keep this equal to the ref.
           image: registry.k8s.io/sig-storage/snapshot-controller:v8.7.1
