@@ -146,7 +146,9 @@ approvals:
 memory:
   write_approval: false
 group_sessions_per_user: true
-thread_sessions_per_user: true
+# Share one session per thread across participants. Per-user thread sessions
+# split a single Ando/Discord thread into one session per sender.
+thread_sessions_per_user: false
 discord:
   require_mention: true
   thread_require_mention: true

@@ -119,7 +119,9 @@ Hermes processes run as UID/GID 10000.
 Discord requires explicit user mention in server channels and threads except
 for the configured private control channel, never reads historical channel
 messages, does not create threads or reactions, never mentions users, roles,
-or everyone, and isolates all group and thread sessions per user.
+or everyone, and isolates group sessions per user. Thread sessions are shared
+by all participants of a thread (`thread_sessions_per_user: false`), a global
+setting that also applies to Ando threads.
 `DISCORD_BOT_TOKEN` and `DISCORD_ALLOWED_USERS` are projected from the
 `hermes-discord` 1Password item and must never be copied into Git.
 
