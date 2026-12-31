@@ -85,11 +85,12 @@ jobs:
         run: |
           mkdir -p out/base
           rc=0
-          diff -ru --label base --label pr out/base out/pr > out/diff.txt || rc=$?
+          # Helm can render Secret data. Keep manifest contents out of the job summary.
+          git diff --no-index --stat -- out/base out/pr > out/diff.txt || rc=$?
           test "${rc}" -le 1
           {
             echo '## Rendered manifest diff'
-            echo '```diff'
+            echo '```'
             head -c 60000 out/diff.txt
             echo '```'
           } >> "${GITHUB_STEP_SUMMARY}"
