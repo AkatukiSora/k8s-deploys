@@ -904,10 +904,9 @@ Check the backup:
 kubectl -n hermes get replicationsource hermes-data
 ```
 
-`LAST SYNC` is populated after the first successful run. To restore, create a
-`ReplicationDestination` for a new PVC in the same pattern as
-`apps/restore/volsync-restores.yaml` and mount it on a scratch Pod; do not
-restore over the live `hermes-data` while the Hermes Pod is running.
+`LAST SYNC` is populated after the first successful run. For a drill, use a
+new scratch PVC and a separate destination name with the same UID/GID 10000
+and cache settings. Never restore over the live `hermes-data` volume.
 
 ## Bootstrap and acceptance
 
