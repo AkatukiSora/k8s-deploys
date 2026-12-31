@@ -37,19 +37,6 @@ spec:
       storage: 100Gi
   storageClassName: ceph-rbd
 ---
-apiVersion: volsync.backube/v1alpha1
-kind: ReplicationDestination
-metadata:
-  name: immich-library-restore
-  namespace: immich
-spec:
-  trigger:
-    manual: restore-latest
-  restic:
-    destinationPVC: immich-library
-    repository: volsync-restic-immich-library
-    copyMethod: Direct
----
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -81,19 +68,6 @@ spec:
     requests:
       storage: 10Gi
   storageClassName: ceph-rbd
----
-apiVersion: volsync.backube/v1alpha1
-kind: ReplicationDestination
-metadata:
-  name: vikunja-data-restore
-  namespace: vikunja
-spec:
-  trigger:
-    manual: restore-latest
-  restic:
-    destinationPVC: vikunja-data
-    repository: volsync-restic-vikunja-data
-    copyMethod: Direct
 ---
 apiVersion: v1
 kind: Namespace
@@ -128,23 +102,6 @@ spec:
       storage: 50Gi
   storageClassName: ceph-rbd
 ---
-apiVersion: volsync.backube/v1alpha1
-kind: ReplicationDestination
-metadata:
-  name: influxdb2-data-restore
-  namespace: influxdb
-spec:
-  trigger:
-    manual: restore-latest-privileged
-  restic:
-    destinationPVC: influx-db-influxdb2
-    repository: volsync-restic-influxdb2
-    copyMethod: Direct
-    moverSecurityContext:
-      runAsUser: 0
-      runAsGroup: 0
-      fsGroup: 0
----
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -177,20 +134,3 @@ spec:
     requests:
       storage: 50Gi
   storageClassName: ceph-rbd
----
-apiVersion: volsync.backube/v1alpha1
-kind: ReplicationDestination
-metadata:
-  name: prometheus-db-restore
-  namespace: monitoring
-spec:
-  trigger:
-    manual: restore-latest-privileged
-  restic:
-    destinationPVC: prometheus-kube-prometheus-stack-prometheus-db-prometheus-kube-prometheus-stack-prometheus-0
-    repository: volsync-restic-prometheus-db
-    copyMethod: Direct
-    moverSecurityContext:
-      runAsUser: 0
-      runAsGroup: 0
-      fsGroup: 0
