@@ -1,0 +1,55 @@
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: coder-worker-sandbox-mutate
+spec:
+  failurePolicy: Fail
+  evaluation:
+    admission:
+      enabled: true
+    mutateExisting:
+      enabled: false
+  # Kyverno 1.19 does not rewrite JSON Patch paths for generated controllers.
+  # Use the real PodSpec path, including CronJob's nested Job template.
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods, replicationcontrollers]
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [daemonsets, deployments, replicasets, statefulsets]
+      - apiGroups: [batch]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [cronjobs, jobs]
+  matchConditions:
+    - name: coder-worker-only
+      expression: request.namespace == 'coder-worker'
+  variables:
+    - name: path
+      expression: >-
+        object.kind == 'Pod' ? '/spec' :
+        object.kind == 'CronJob' ? '/spec/jobTemplate/spec/template/spec' :
+        '/spec/template/spec'
+    - name: podSpec
+      expression: >-
+        object.kind == 'Pod' ? object.spec :
+        object.kind == 'CronJob' ? object.spec.jobTemplate.spec.template.spec :
+        object.spec.template.spec
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          [
+            JSONPatch{op: 'add', path: variables.path + '/runtimeClassName', value: 'gvisor'},
+            JSONPatch{op: 'add', path: variables.path + '/automountServiceAccountToken', value: false}
+          ] + (!has(variables.podSpec.securityContext) ? [
+            JSONPatch{op: 'add', path: variables.path + '/securityContext',
+              value: {'seccompProfile': {'type': 'RuntimeDefault'}}}
+          ] : !has(variables.podSpec.securityContext.seccompProfile) ? [
+            JSONPatch{op: 'add', path: variables.path + '/securityContext/seccompProfile',
+              value: {'type': 'RuntimeDefault'}}
+          ] : [])

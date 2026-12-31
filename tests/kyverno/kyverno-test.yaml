@@ -1,0 +1,36 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: pod-audit
+policies:
+  - ../../apps/security/kyverno-policies/audit/disallow-host-namespaces.yaml
+  - ../../apps/security/kyverno-policies/audit/disallow-latest-tag.yaml
+  - ../../apps/security/kyverno-policies/audit/disallow-privileged.yaml
+  - ../../apps/security/kyverno-policies/audit/require-drop-capabilities.yaml
+  - ../../apps/security/kyverno-policies/audit/require-requests-limits.yaml
+  - ../../apps/security/kyverno-policies/audit/require-run-as-non-root.yaml
+  - ../../apps/security/kyverno-policies/audit/restrict-automount-serviceaccount-token.yaml
+resources:
+  - pods.yaml
+results:
+  - {isValidatingPolicy: true, policy: audit-disallow-host-namespaces, kind: Pod, resources: [default/compliant], result: pass}
+  - {isValidatingPolicy: true, policy: audit-disallow-host-namespaces, kind: Pod, resources: [default/audit], result: fail}
+  - {isValidatingPolicy: true, policy: audit-disallow-host-namespaces, kind: Pod, resources: [monitoring/excluded], result: skip}
+  - {isValidatingPolicy: true, policy: audit-disallow-latest-tag, kind: Pod, resources: [default/compliant], result: pass}
+  - {isValidatingPolicy: true, policy: audit-disallow-latest-tag, kind: Pod, resources: [default/audit], result: fail}
+  - {isValidatingPolicy: true, policy: audit-disallow-latest-tag, kind: Pod, resources: [monitoring/excluded], result: skip}
+  - {isValidatingPolicy: true, policy: audit-disallow-privileged, kind: Pod, resources: [default/compliant], result: pass}
+  - {isValidatingPolicy: true, policy: audit-disallow-privileged, kind: Pod, resources: [default/audit], result: fail}
+  - {isValidatingPolicy: true, policy: audit-disallow-privileged, kind: Pod, resources: [monitoring/excluded], result: skip}
+  - {isValidatingPolicy: true, policy: audit-require-drop-capabilities, kind: Pod, resources: [default/compliant], result: pass}
+  - {isValidatingPolicy: true, policy: audit-require-drop-capabilities, kind: Pod, resources: [default/audit], result: fail}
+  - {isValidatingPolicy: true, policy: audit-require-drop-capabilities, kind: Pod, resources: [monitoring/excluded], result: skip}
+  - {isValidatingPolicy: true, policy: audit-require-requests-limits, kind: Pod, resources: [default/compliant], result: pass}
+  - {isValidatingPolicy: true, policy: audit-require-requests-limits, kind: Pod, resources: [default/audit], result: fail}
+  - {isValidatingPolicy: true, policy: audit-require-requests-limits, kind: Pod, resources: [monitoring/excluded], result: skip}
+  - {isValidatingPolicy: true, policy: audit-require-run-as-non-root, kind: Pod, resources: [default/compliant], result: pass}
+  - {isValidatingPolicy: true, policy: audit-require-run-as-non-root, kind: Pod, resources: [default/audit], result: fail}
+  - {isValidatingPolicy: true, policy: audit-require-run-as-non-root, kind: Pod, resources: [monitoring/excluded], result: skip}
+  - {isValidatingPolicy: true, policy: audit-restrict-automount-serviceaccount-token, kind: Pod, resources: [default/compliant], result: pass}
+  - {isValidatingPolicy: true, policy: audit-restrict-automount-serviceaccount-token, kind: Pod, resources: [default/audit], result: fail}
+  - {isValidatingPolicy: true, policy: audit-restrict-automount-serviceaccount-token, kind: Pod, resources: [monitoring/excluded], result: skip}

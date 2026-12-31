@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Pod
+metadata: {name: compliant, namespace: default}
+spec:
+  automountServiceAccountToken: false
+  containers:
+    - name: probe
+      image: registry.k8s.io/pause:3.10
+      securityContext:
+        runAsNonRoot: true
+        capabilities: {drop: [ALL]}
+      resources:
+        requests: {cpu: 10m, memory: 10Mi}
+        limits: {cpu: 10m, memory: 10Mi}
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: audit, namespace: default}
+spec:
+  automountServiceAccountToken: true
+  hostPID: true
+  containers:
+    - name: probe
+      image: registry.example.invalid/probe:latest
+      securityContext:
+        runAsNonRoot: false
+        privileged: true
+---
+apiVersion: v1
+kind: Pod
+metadata: {name: excluded, namespace: monitoring}
+spec:
+  hostPID: true
+  containers:
+    - name: probe
+      image: registry.example.invalid/probe:latest

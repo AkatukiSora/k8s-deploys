@@ -1,28 +1,32 @@
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: audit-disallow-host-namespaces
 spec:
-  admission: true
-  validationFailureAction: Audit
-  background: true
-  emitWarning: false
-  rules:
-    - name: host-namespaces-disallowed
-      skipBackgroundRequests: true
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-      exclude:
-        any:
-          - resources:
-              namespaces: [kube-system, kube-public, kube-node-lease, argocd, monitoring, kyverno, trivy-system]
-      validate:
-        allowExistingViolations: true
-        message: "hostNetwork/hostPID/hostIPC should not be enabled."
-        pattern:
-          spec:
-            =(hostNetwork): "false"
-            =(hostPID): "false"
-            =(hostIPC): "false"
+  failurePolicy: Ignore
+  validationActions: [Audit]
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: true
+  autogen:
+    podControllers:
+      controllers: [daemonsets, deployments, jobs, replicasets, replicationcontrollers, statefulsets, cronjobs]
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, kube-public, kube-node-lease, argocd, monitoring, kyverno, trivy-system]
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  validations:
+    - message: hostNetwork, hostPID, and hostIPC must not be enabled
+      expression: >-
+        (!has(object.spec.hostNetwork) || object.spec.hostNetwork == false) &&
+        (!has(object.spec.hostPID) || object.spec.hostPID == false) &&
+        (!has(object.spec.hostIPC) || object.spec.hostIPC == false)

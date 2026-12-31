@@ -1,31 +1,32 @@
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: audit-disallow-latest-tag
 spec:
-  admission: true
-  validationFailureAction: Audit
-  background: true
-  emitWarning: false
-  rules:
-    - name: no-latest-tag
-      skipBackgroundRequests: true
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-      exclude:
-        any:
-          - resources:
-              namespaces: [kube-system, kube-public, kube-node-lease, argocd, monitoring, kyverno, trivy-system]
-      validate:
-        allowExistingViolations: true
-        message: "Container images should not use latest tag."
-        foreach:
-          - list: "request.object.spec.containers"
-            deny:
-              conditions:
-                any:
-                  - key: "{{ regex_match('^.+:latest$', element.image) }}"
-                    operator: Equals
-                    value: true
+  failurePolicy: Ignore
+  validationActions: [Audit]
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: true
+  autogen:
+    podControllers:
+      controllers: [daemonsets, deployments, jobs, replicasets, replicationcontrollers, statefulsets, cronjobs]
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, kube-public, kube-node-lease, argocd, monitoring, kyverno, trivy-system]
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  validations:
+    - message: Container images should not use the latest tag
+      expression: >-
+        object.spec.containers.all(container,
+          !container.image.matches('^.+:latest$')
+        )
