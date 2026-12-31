@@ -63,6 +63,9 @@ jobs:
       - name: Render Applications (pull request)
         run: python pr/.github/scripts/render.py render pr out/pr
 
+      - name: Compare rendered backup schedules with monitored targets
+        run: python pr/tests/check_backup_monitoring.py out/pr
+
       # The base branch may already fail to render. That must not block the
       # pull request that fixes it, so a failure here only widens the image
       # check to every image.
@@ -134,8 +137,8 @@ jobs:
           printf '%s  %s\n' "${PROMTOOL_SHA256}" "${archive}" | sha256sum --check -
           tar -xzf "${archive}" -C "${bin}" --strip-components=1 "prometheus-${PROMTOOL_VERSION}.linux-amd64/promtool"
           echo "${bin}" >> "${GITHUB_PATH}"
-      - name: Test VolSync rules with promtool
-        run: python tests/check_volsync_alerts.py
+      - name: Test backup rules and Grafana queries with promtool
+        run: python tests/check_backup_monitoring.py
       - run: python -m unittest discover -s tests -v
 
   ci-success:
