@@ -181,6 +181,14 @@ spec:
         protocol: TCP
   - toEndpoints:
     - matchLabels:
+        k8s:io.kubernetes.pod.namespace: personal-os
+        cnpg.io/cluster: personal-os-postgres
+    toPorts:
+    - ports:
+      - port: '9187'
+        protocol: TCP
+  - toEndpoints:
+    - matchLabels:
         k8s:io.kubernetes.pod.namespace: policy-reporter
         app.kubernetes.io/instance: security-policy-reporter
         app.kubernetes.io/name: policy-reporter

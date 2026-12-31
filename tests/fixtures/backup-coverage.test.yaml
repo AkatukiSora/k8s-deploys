@@ -1,0 +1,75 @@
+rule_files: [rules.yaml]
+evaluation_interval: 5m
+tests:
+  - name: duplicate monitors, a missing exporter, no previous success and one failed scrape
+    interval: 1m
+    input_series:
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{job="monitoring/cnpg-instances",namespace="monitoring",pod="grafana-postgres-1"}'
+        values: '1200x45'
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{job="monitoring/cnpg-instances",namespace="monitoring",pod="grafana-postgres-2"}'
+        values: '600x45'
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{job="monitoring/grafana-postgres",namespace="monitoring",pod="grafana-postgres-1"}'
+        values: '1500x45'
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{job="monitoring/cnpg-instances",namespace="coder",pod="coder-postgres-1"}'
+        values: '0x45'
+      - series: 'cnpg_collector_up{job="monitoring/cnpg-instances",namespace="monitoring",cluster="grafana-postgres",pod="grafana-postgres-1"}'
+        values: '1x45'
+      - series: 'cnpg_collector_up{job="monitoring/cnpg-instances",namespace="monitoring",cluster="grafana-postgres",pod="grafana-postgres-2"}'
+        values: '1x45'
+      - series: 'up{job="monitoring/cnpg-instances",namespace="monitoring",pod="grafana-postgres-1"}'
+        values: '1x45'
+      - series: 'up{job="monitoring/cnpg-instances",namespace="monitoring",pod="grafana-postgres-2"}'
+        values: '0x45'
+      - series: 'volsync_volume_out_of_sync{job="volsync-metrics",role="destination",method="restic",obj_namespace="monitoring",obj_name="prometheus-db"}'
+        values: '0x45'
+    promql_expr_test:
+      - expr: count(backup:namespace_expected{namespace=~"hermes|immich|influxdb"})
+        eval_time: 40m
+        exp_samples:
+          - {labels: '{}', value: 3}
+      - expr: count(backup:namespace_expected{namespace="monitoring"})
+        eval_time: 40m
+        exp_samples:
+          - {labels: '{}', value: 1}
+      - panel: CloudNativePG / Barman Clusters
+        eval_time: 40m
+        exp_samples:
+          - {labels: '{namespace="monitoring",cluster="grafana-postgres"}', value: 1200}
+      - panel: CloudNativePG / Barman Clusters
+        target: C
+        eval_time: 40m
+        exp_samples:
+          - {labels: '{namespace="monitoring",cluster="grafana-postgres"}', value: 1200000}
+      - panel: CNPG clusters with scrape failures
+        eval_time: 40m
+        exp_samples:
+          - {labels: '{}', value: 1}
+      - panel: CNPG missing backup or metrics
+        eval_time: 40m
+        exp_samples:
+          - {labels: '{}', value: 0}
+      - panel: VolSync missing or out of sync
+        eval_time: 40m
+        exp_samples:
+          - {labels: '{}', value: 1}
+      - expr: count(ALERTS{alertname="CNPGBaseBackupMissing",alertstate="firing"})
+        eval_time: 40m
+        exp_samples:
+          - {labels: '{}', value: 7}
+      - expr: count(ALERTS{alertname="VolSyncSourceMissing",alertstate="firing",namespace="monitoring",obj_name="prometheus-db"})
+        eval_time: 40m
+        exp_samples:
+          - {labels: '{}', value: 1}
+  - name: one delayed daily backup fires after 30h and the grace period
+    interval: 1m
+    input_series:
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{job="monitoring/cnpg-instances",namespace="coder",pod="coder-postgres-1"}'
+        values: '60x1860'
+    promql_expr_test:
+      - expr: count(ALERTS{alertname="CNPGBaseBackupStale",alertstate="firing",cluster="coder-postgres"})
+        eval_time: 30h
+        exp_samples: []
+      - expr: count(ALERTS{alertname="CNPGBaseBackupStale",alertstate="firing",cluster="coder-postgres"})
+        eval_time: 31h
+        exp_samples:
+          - {labels: '{}', value: 1}

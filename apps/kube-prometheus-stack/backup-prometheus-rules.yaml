@@ -1,0 +1,105 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: backup-coverage
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: backup.coverage
+      rules:
+        # Keep the expectation independent of running Pods and exporters. CI
+        # compares it with the rendered ScheduledBackups and ReplicationSources.
+        - record: backup:cnpg_expected
+          labels: {namespace: authentik, cluster: authentik-postgres}
+          expr: vector(1)
+        - record: backup:cnpg_expected
+          labels: {namespace: bunkasai-ticket, cluster: bunkasai-ticket-postgres}
+          expr: vector(1)
+        - record: backup:cnpg_expected
+          labels: {namespace: coder, cluster: coder-postgres}
+          expr: vector(1)
+        - record: backup:cnpg_expected
+          labels: {namespace: immich-postgres, cluster: immich-postgres}
+          expr: vector(1)
+        - record: backup:cnpg_expected
+          labels: {namespace: monitoring, cluster: grafana-postgres}
+          expr: vector(1)
+        - record: backup:cnpg_expected
+          labels: {namespace: nextcloud, cluster: nextcloud-postgres}
+          expr: vector(1)
+        - record: backup:cnpg_expected
+          labels: {namespace: personal-os, cluster: personal-os-postgres}
+          expr: vector(1)
+        - record: backup:cnpg_expected
+          labels: {namespace: vikunja, cluster: vikunja-postgres}
+          expr: vector(1)
+        - record: backup:volsync_expected
+          labels: {obj_namespace: hermes, obj_name: hermes-data, method: restic}
+          expr: vector(1)
+        - record: backup:volsync_expected
+          labels: {obj_namespace: immich, obj_name: immich-library, method: restic}
+          expr: vector(1)
+        - record: backup:volsync_expected
+          labels: {obj_namespace: influxdb, obj_name: influxdb2-data, method: restic}
+          expr: vector(1)
+        - record: backup:volsync_expected
+          labels: {obj_namespace: monitoring, obj_name: prometheus-db, method: restic}
+          expr: vector(1)
+        - record: backup:volsync_expected
+          labels: {obj_namespace: nextcloud, obj_name: nextcloud-data, method: restic}
+          expr: vector(1)
+        - record: backup:volsync_expected
+          labels: {obj_namespace: vikunja, obj_name: vikunja-data, method: restic}
+          expr: vector(1)
+        # Some volume owners have no local scrape targets. Their only
+        # exporter is VolSync, which runs in a different namespace.
+        - record: backup:namespace_expected
+          expr: |
+            group by (namespace) (
+              backup:cnpg_expected or
+              label_replace(backup:volsync_expected, "namespace", "$1", "obj_namespace", "(.+)")
+            )
+        - record: backup:cnpg_last_success_timestamp_seconds
+          expr: |
+            max by (namespace, cluster) (
+              label_replace(
+                barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{job="monitoring/cnpg-instances"},
+                "cluster", "$1", "pod", "(.+)-[0-9]+$"
+              )
+            ) > 0
+        - alert: CNPGBaseBackupMissing
+          expr: |
+            backup:cnpg_expected
+            unless on (namespace, cluster) backup:cnpg_last_success_timestamp_seconds
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: No successful Barman backup visible for {{ $labels.namespace }}/{{ $labels.cluster }}.
+            description: Check Prometheus targets, the Barman plugin and the backup catalogue. Missing telemetry alone does not prove backup failure.
+        - alert: CNPGBaseBackupStale
+          expr: |
+            (time() - backup:cnpg_last_success_timestamp_seconds > 30 * 3600)
+            and on (namespace, cluster) backup:cnpg_expected
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: The last Barman backup of {{ $labels.namespace }}/{{ $labels.cluster }} is over 30 hours old.
+            description: Check the ScheduledBackup, recent Backup objects and access to object storage.
+        - alert: VolSyncSourceMissing
+          expr: |
+            label_replace(
+              backup:volsync_expected
+              unless on (obj_namespace, obj_name, method)
+              volsync_volume_out_of_sync{job="volsync-metrics",role="source"},
+              "namespace", "$1", "obj_namespace", "(.+)"
+            )
+          for: 30m
+          labels:
+            severity: warning
+          annotations:
+            summary: No VolSync metrics for {{ $labels.namespace }}/{{ $labels.obj_name }}.
+            description: Check the ReplicationSource and the VolSync metrics scrape target.
