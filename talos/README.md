@@ -2,11 +2,70 @@
 
 このディレクトリはTalos MachineConfigのSource of Truthであり、生成済みMachineConfigは保持しない。
 
+クラスタを失った場合は [空クラスタからの復旧](../recovery/README.md) を参照する。
+etcd snapshot は運用対象外。Talos の構築後、外部バックアップからデータを戻してから GitOps を再開する。
+
 - `patches/common.yaml`: 全ノード共通の DNS Patch（`ResolverConfig`）
 - `patches/roles/controlplane.yaml`: Control Plane共通設定（installer image、OIDC、controller-manager・scheduler、etcd、Layer 2 VIP）
 - `patches/roles/worker.yaml`: Worker共通の installer image と RoutingRuleConfig Patch
 - `patches/nodes`: ノード固有の hostname、ネットワーク（`LinkConfig`）、インストールディスク Patch
 - `secrets`: 1Passwordに保管する平文Secretの扱いを説明する。平文は保存しない
+
+## クラスタ全損時の新規構築
+
+**既存メンバーが残るクラスタには実行しない。** 次の手順は空の VM に新規インストールする場合に限る。
+旧クラスタへの通信と新旧間の通信を遮断し、`10.0.40.2` の DNS で
+`c.k8s.internal` が新しい API の VIP `10.0.40.99` に解決されることを確認する。
+API の VIP は bootstrap 前には利用できないため、Talos の接続先には各 control plane の実 IP を使う。
+[Talos 1.14 の構築手順](https://docs.siderolabs.com/talos/v1.14/getting-started/prodnotes)も参照する。
+
+1. 外部の保管先から Talos の secrets ファイルを安全な場所に準備する。
+   認証基盤を更新する場合は全ノードで同じ新規 bundle を使い、既存の信頼関係を見直す。
+   出力は管理端末の保護された一時領域だけに作り、標準出力や Git に出さない。
+
+```bash
+set -euo pipefail
+umask 077
+talos_work=$(mktemp -d)
+export TALOS_SECRETS_FILE=/secure/path/secrets.yaml
+export TALOS_OUTPUT_DIR="$talos_work/machines" TALOSCONFIG="$talos_work/talosconfig"
+export KUBECONFIG="$talos_work/kubeconfig"
+talosctl gen config k8s-soralab https://c.k8s.internal:6443 \
+  --with-secrets "$TALOS_SECRETS_FILE" --talos-version v1.14 --kubernetes-version v1.36.2 \
+  --output-types talosconfig --output "$TALOSCONFIG"
+talosctl config endpoint 10.0.40.11 10.0.40.12 10.0.40.13
+for node in c1 c2 c3 w1 w2 w3 w4; do
+  bash talos/scripts/generate.sh "$node"
+  talosctl validate -m cloud --strict --config "$TALOS_OUTPUT_DIR/$node.yaml"
+done
+```
+
+2. Secure Boot 対応の同じ schematic とバージョンの ISO で起動する。
+   メンテナンス IP と VM の対応をコンソールで確認する。対象の空ディスクが `/dev/sda` で、
+   既存のデータディスクが接続されていないことを確認してから **1 台ずつ** 適用する。
+   `--insecure` の利用は初回の隔離ネットワークに限る。以下は c1 の例。
+
+```bash
+talosctl -n "${maintenance_ip:?確認済みの初回 IP を設定}" get disks --insecure
+talosctl -n "$maintenance_ip" apply-config --insecure -f "$TALOS_OUTPUT_DIR/c1.yaml"
+```
+
+3. 各 VM が内蔵ディスクから起動し、control plane 3 台が構成済みであることを確認する。
+   新規 etcd の bootstrap は **c1 で 1 回だけ** 行う。応答が途絶えた場合も先にメンバーとログを確認する。
+   既存 kubeconfig とマージしない。CNI 導入前はノードの Ready を待たない。
+
+```bash
+talosctl -n 10.0.40.11,10.0.40.12,10.0.40.13 get securitystate
+talosctl -n 10.0.40.11 bootstrap
+talosctl -n 10.0.40.11 etcd members
+talosctl -n 10.0.40.11 kubeconfig "$KUBECONFIG" --merge=false
+kubectl config current-context
+kubectl get nodes -o wide
+kubectl get namespace kube-system -o jsonpath='{.metadata.uid}{"\n"}'
+```
+
+新クラスタの識別情報と管理用設定を安全に保管する。[復旧手順の基盤導入](../recovery/README.md#2-talos-とデータ復旧に必要な基盤)
+に戻り、Cilium 導入後に DNS・全ノード・etcd と `talosctl -n 10.0.40.11 health` を確認する。
 
 ## ネットワーク経路
 
@@ -111,7 +170,8 @@ TPM鍵を失った場合（vTPM状態の喪失など）は復号できない。�
 前提:
 
 - Secure Bootが有効で、`talosctl -n <ip> get securitystate`が`secureBoot: true`であること。無効のままではPCR 7へのシールは意味を持たない。
-- etcdスナップショットを取得済みで、`secret.yaml`が1Passwordに保管されていること。
+- `secret.yaml`、復旧に必要な外部資格情報、直近のバックアップが利用可能であること。
+  etcd の巻き戻しはできない。全メンバーが健全でない場合はリセットを始めない。
 - 移行前に、etcdのfsync時間の基準値を記録すること。移行後に大きく悪化していないことを確認する。
 
 Worker（`w4`から順に）:

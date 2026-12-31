@@ -1,0 +1,25 @@
+# Copy outside the repository. Use a new incident ID and replace every null
+# with a quoted UTC timestamp, for example "2026-12-30T12:00:00Z".
+run: null
+# Confirm these omissions before each rebuild. A new unprotected CNPG
+# cluster requires a decision even if no ScheduledBackup exists for it.
+excludedPostgres:
+  - fuzzy-octo-doodle/fuzzy-octo-doodle-db
+volumes:
+  hermes-data: null
+  immich-library: null
+  influxdb2-data: null
+  nextcloud-data: null
+  prometheus-db: null
+  # Only if no snapshot exists, "empty-if-unreferenced" defers the decision
+  # until the recovered Vikunja database has been checked. See README.md.
+  vikunja-data: null
+postgres:
+  authentik-postgres: null
+  bunkasai-ticket-postgres: null
+  coder-postgres: null
+  grafana-postgres: null
+  immich-postgres: null
+  nextcloud-postgres: null
+  personal-os-postgres: null
+  vikunja-postgres: null

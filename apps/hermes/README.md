@@ -904,7 +904,8 @@ Check the backup:
 kubectl -n hermes get replicationsource hermes-data
 ```
 
-`LAST SYNC` is populated after the first successful run. For a drill, use a
+`LAST SYNC` is populated after the first successful run. For a full rebuild
+follow the [recovery procedure](../../recovery/README.md). For a drill, use a
 new scratch PVC and a separate destination name with the same UID/GID 10000
 and cache settings. Never restore over the live `hermes-data` volume.
 
