@@ -1,0 +1,55 @@
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: coder-worker-sandbox-mutate
+spec:
+  failurePolicy: Fail
+  evaluation:
+    admission:
+      enabled: true
+    mutateExisting:
+      enabled: false
+  autogen:
+    podControllers:
+      controllers:
+        - daemonsets
+        - deployments
+        - jobs
+        - replicasets
+        - replicationcontrollers
+        - statefulsets
+        - cronjobs
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchConditions:
+    - name: coder-worker-only
+      expression: >-
+        request.namespace == 'coder-worker' &&
+        object.metadata.namespace == 'coder-worker'
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: >-
+          (!has(object.spec.securityContext) ||
+            !has(object.spec.securityContext.seccompProfile)) ?
+          Object{
+            spec: Object.spec{
+              runtimeClassName: 'gvisor',
+              automountServiceAccountToken: false,
+              securityContext: Object.spec.securityContext{
+                seccompProfile: Object.spec.securityContext.seccompProfile{
+                  type: 'RuntimeDefault'
+                }
+              }
+            }
+          } :
+          Object{
+            spec: Object.spec{
+              runtimeClassName: 'gvisor',
+              automountServiceAccountToken: false
+            }
+          }

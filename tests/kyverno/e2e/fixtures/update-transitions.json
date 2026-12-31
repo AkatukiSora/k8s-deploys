@@ -1,0 +1,120 @@
+[
+  {
+    "name": "create-new-host-namespace-violation",
+    "policy": "audit-disallow-host-namespaces",
+    "operation": "CREATE",
+    "expectedStatus": "oracle-required",
+    "request": {
+      "apiVersion": "admission.k8s.io/v1",
+      "kind": "AdmissionReview",
+      "request": {
+        "uid": "fixture-create-host",
+        "operation": "CREATE",
+        "resource": {"group": "", "version": "v1", "resource": "pods"},
+        "namespace": "default",
+        "object": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": true, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}}
+      }
+    },
+    "object": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": true, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}}
+  },
+  {
+    "name": "update-compliant-to-new-host-violation",
+    "policy": "audit-disallow-host-namespaces",
+    "operation": "UPDATE",
+    "expectedStatus": "oracle-required",
+    "request": {
+      "apiVersion": "admission.k8s.io/v1",
+      "kind": "AdmissionReview",
+      "request": {
+        "uid": "fixture-update-new-violation",
+        "operation": "UPDATE",
+        "resource": {"group": "", "version": "v1", "resource": "pods"},
+        "namespace": "default",
+        "oldObject": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": false, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}},
+        "object": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": true, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}}
+      }
+    },
+    "oldObject": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": false, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}},
+    "object": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": true, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}}
+  },
+  {
+    "name": "update-existing-host-violation-unchanged",
+    "policy": "audit-disallow-host-namespaces",
+    "operation": "UPDATE",
+    "expectedStatus": "oracle-required",
+    "request": {
+      "apiVersion": "admission.k8s.io/v1",
+      "kind": "AdmissionReview",
+      "request": {
+        "uid": "fixture-update-existing-violation",
+        "operation": "UPDATE",
+        "resource": {"group": "", "version": "v1", "resource": "pods"},
+        "namespace": "default",
+        "oldObject": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": true, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}},
+        "object": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": true, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}}
+      }
+    },
+    "oldObject": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": true, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}},
+    "object": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": true, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}}
+  },
+  {
+    "name": "update-existing-host-violation-to-compliant",
+    "policy": "audit-disallow-host-namespaces",
+    "operation": "UPDATE",
+    "expectedStatus": "oracle-required",
+    "request": {
+      "apiVersion": "admission.k8s.io/v1",
+      "kind": "AdmissionReview",
+      "request": {
+        "uid": "fixture-update-improvement",
+        "operation": "UPDATE",
+        "resource": {"group": "", "version": "v1", "resource": "pods"},
+        "namespace": "default",
+        "oldObject": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": true, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}},
+        "object": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": false, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}}
+      }
+    },
+    "oldObject": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": true, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}},
+    "object": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": false, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}}
+  },
+  {
+    "name": "update-after-improvement-to-new-violation",
+    "policy": "audit-disallow-host-namespaces",
+    "operation": "UPDATE",
+    "expectedStatus": "oracle-required",
+    "request": {
+      "apiVersion": "admission.k8s.io/v1",
+      "kind": "AdmissionReview",
+      "request": {
+        "uid": "fixture-update-reviolation",
+        "operation": "UPDATE",
+        "resource": {"group": "", "version": "v1", "resource": "pods"},
+        "namespace": "default",
+        "oldObject": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": false, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}},
+        "object": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": true, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}}
+      }
+    },
+    "oldObject": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": false, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}},
+    "object": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": true, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}}
+  },
+  {
+    "name": "update-existing-host-violation-plus-new-automount-violation",
+    "policy": "audit-restrict-automount-serviceaccount-token",
+    "operation": "UPDATE",
+    "expectedStatus": "oracle-required",
+    "request": {
+      "apiVersion": "admission.k8s.io/v1",
+      "kind": "AdmissionReview",
+      "request": {
+        "uid": "fixture-update-second-rule-new-violation",
+        "operation": "UPDATE",
+        "resource": {"group": "", "version": "v1", "resource": "pods"},
+        "namespace": "default",
+        "oldObject": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": true, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}},
+        "object": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default", "annotations": {"fixture": "separate-rule-transition"}}, "spec": {"hostNetwork": true, "automountServiceAccountToken": true, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}}
+      }
+    },
+    "oldObject": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default"}, "spec": {"hostNetwork": true, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}},
+    "object": {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "transition", "namespace": "default", "annotations": {"fixture": "separate-rule-transition"}}, "spec": {"hostNetwork": true, "automountServiceAccountToken": true, "containers": [{"name": "app", "image": "registry.example/app:stable"}]}}
+  }
+]

@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - policies/audit-disallow-host-namespaces.yaml
+  - policies/audit-disallow-latest-tag.yaml
+  - policies/audit-disallow-privileged.yaml
+  - policies/audit-require-drop-capabilities.yaml
+  - policies/audit-require-requests-limits.yaml
+  - policies/audit-require-run-as-non-root.yaml
+  - policies/audit-restrict-automount-serviceaccount-token.yaml
+  - policies/coder-worker-sandbox.yaml
+  - policies/coder-worker-sandbox-mutate.yaml
+  - policies/deny-kube-router-service-proxy.yaml

@@ -1,0 +1,60 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: cel-audit-disallow-host-namespaces
+policies:
+  - ../../policies/audit-disallow-host-namespaces.yaml
+resources:
+  - ../../../e2e/fixtures/audit-disallow-host-namespaces.yaml
+  - ../../../e2e/fixtures/autogen-seven-controllers.yaml
+results:
+  - isValidatingPolicy: true
+    policy: audit-disallow-host-namespaces
+    kind: Pod
+    resources: [default/host-omitted, default/host-false]
+    result: pass
+  - isValidatingPolicy: true
+    policy: audit-disallow-host-namespaces
+    kind: Pod
+    resources: [default/host-true]
+    result: fail
+  - isValidatingPolicy: true
+    policy: audit-disallow-host-namespaces
+    kind: Pod
+    resources: [kube-system/host-true-kube-system, kube-public/host-true-kube-public, kube-node-lease/host-true-kube-node-lease, argocd/host-true-argocd, monitoring/host-true-monitoring, kyverno/host-true-kyverno, trivy-system/host-true-trivy-system]
+    result: skip
+  - isValidatingPolicy: true
+    policy: audit-disallow-host-namespaces
+    kind: DaemonSet
+    resources: [default/autogen-daemonset]
+    result: fail
+  - isValidatingPolicy: true
+    policy: audit-disallow-host-namespaces
+    kind: Deployment
+    resources: [default/autogen-deployment]
+    result: fail
+  - isValidatingPolicy: true
+    policy: audit-disallow-host-namespaces
+    kind: Job
+    resources: [default/autogen-job]
+    result: fail
+  - isValidatingPolicy: true
+    policy: audit-disallow-host-namespaces
+    kind: ReplicaSet
+    resources: [default/autogen-replicaset]
+    result: fail
+  - isValidatingPolicy: true
+    policy: audit-disallow-host-namespaces
+    kind: ReplicationController
+    resources: [default/autogen-replicationcontroller]
+    result: fail
+  - isValidatingPolicy: true
+    policy: audit-disallow-host-namespaces
+    kind: StatefulSet
+    resources: [default/autogen-statefulset]
+    result: fail
+  - isValidatingPolicy: true
+    policy: audit-disallow-host-namespaces
+    kind: CronJob
+    resources: [default/autogen-cronjob]
+    result: fail

@@ -1,0 +1,21 @@
+# Synthetic reconstruction only: the former live-only policy has no exact Git
+# source here. This file is not an authoritative 1.19.1 legacy oracle.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: deny-kube-router-service-proxy
+spec:
+  admission: true
+  background: false
+  validationFailureAction: Enforce
+  rules:
+    - name: deny-kube-router-service-proxy
+      match:
+        any:
+          - resources:
+              kinds: [DaemonSet]
+              namespaces: [kube-system]
+              names: [kube-router]
+      validate:
+        message: The kube-system/kube-router DaemonSet is prohibited.
+        deny: {}

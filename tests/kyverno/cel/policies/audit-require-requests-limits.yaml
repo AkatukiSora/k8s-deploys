@@ -1,0 +1,51 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: audit-require-requests-limits
+spec:
+  failurePolicy: Fail
+  validationActions: [Audit]
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: true
+  autogen:
+    podControllers:
+      controllers:
+        - daemonsets
+        - deployments
+        - jobs
+        - replicasets
+        - replicationcontrollers
+        - statefulsets
+        - cronjobs
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchConditions:
+    - name: exclude-platform-namespaces
+      expression: >-
+        object.metadata.namespace not in [
+          'kube-system', 'kube-public', 'kube-node-lease', 'argocd',
+          'monitoring', 'kyverno', 'trivy-system'
+        ]
+  validations:
+    - message: Every regular container must set non-empty CPU and memory requests and limits
+      expression: >-
+        object.spec.containers.all(container,
+          has(container.resources) &&
+          has(container.resources.requests) &&
+          has(container.resources.requests.cpu) &&
+          string(container.resources.requests.cpu) != '' &&
+          has(container.resources.requests.memory) &&
+          string(container.resources.requests.memory) != '' &&
+          has(container.resources.limits) &&
+          has(container.resources.limits.cpu) &&
+          string(container.resources.limits.cpu) != '' &&
+          has(container.resources.limits.memory) &&
+          string(container.resources.limits.memory) != ''
+        )

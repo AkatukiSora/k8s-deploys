@@ -1,0 +1,67 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: coder-worker-sandbox
+spec:
+  failurePolicy: Fail
+  validationActions: [Deny]
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: false
+  autogen:
+    podControllers:
+      controllers:
+        - daemonsets
+        - deployments
+        - jobs
+        - replicasets
+        - replicationcontrollers
+        - statefulsets
+        - cronjobs
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchConditions:
+    - name: coder-worker-only
+      expression: >-
+        request.namespace == 'coder-worker' &&
+        object.metadata.namespace == 'coder-worker'
+  validations:
+    - message: Pods in coder-worker must use runtimeClassName gvisor
+      expression: object.spec.runtimeClassName == 'gvisor'
+    - message: Pod seccomp must be RuntimeDefault or Localhost
+      expression: >-
+        has(object.spec.securityContext) &&
+        has(object.spec.securityContext.seccompProfile) &&
+        object.spec.securityContext.seccompProfile.type in ['RuntimeDefault', 'Localhost']
+    - message: Explicit init-container seccomp profiles must be RuntimeDefault or Localhost
+      expression: >-
+        object.spec.?initContainers.orValue([]).all(container,
+          !has(container.securityContext) ||
+          !has(container.securityContext.seccompProfile) ||
+          container.securityContext.seccompProfile.type in ['RuntimeDefault', 'Localhost']
+        )
+    - message: Explicit regular-container seccomp profiles must be RuntimeDefault or Localhost
+      expression: >-
+        object.spec.containers.all(container,
+          !has(container.securityContext) ||
+          !has(container.securityContext.seccompProfile) ||
+          container.securityContext.seccompProfile.type in ['RuntimeDefault', 'Localhost']
+        )
+    - message: Every regular container must set non-empty CPU, memory, and ephemeral-storage limits
+      expression: >-
+        object.spec.containers.all(container,
+          has(container.resources) &&
+          has(container.resources.limits) &&
+          has(container.resources.limits.cpu) &&
+          string(container.resources.limits.cpu) != '' &&
+          has(container.resources.limits.memory) &&
+          string(container.resources.limits.memory) != '' &&
+          has(container.resources.limits['ephemeral-storage']) &&
+          string(container.resources.limits['ephemeral-storage']) != ''
+        )

@@ -1,0 +1,55 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: cel-audit-disallow-latest-tag
+policies:
+  - ../../policies/audit-disallow-latest-tag.yaml
+resources:
+  - ../../../e2e/fixtures/audit-disallow-latest-tag.yaml
+  - ../../../e2e/fixtures/autogen-seven-controllers.yaml
+results:
+  - isValidatingPolicy: true
+    policy: audit-disallow-latest-tag
+    kind: Pod
+    resources: [default/image-tag-stable, default/image-tag-case-boundary, default/image-untagged, default/image-digest, default/image-latest-plus-digest]
+    result: pass
+  - isValidatingPolicy: true
+    policy: audit-disallow-latest-tag
+    kind: Pod
+    resources: [default/image-tag-latest]
+    result: fail
+  - isValidatingPolicy: true
+    policy: audit-disallow-latest-tag
+    kind: DaemonSet
+    resources: [default/autogen-daemonset]
+    result: fail
+  - isValidatingPolicy: true
+    policy: audit-disallow-latest-tag
+    kind: Deployment
+    resources: [default/autogen-deployment]
+    result: fail
+  - isValidatingPolicy: true
+    policy: audit-disallow-latest-tag
+    kind: Job
+    resources: [default/autogen-job]
+    result: fail
+  - isValidatingPolicy: true
+    policy: audit-disallow-latest-tag
+    kind: ReplicaSet
+    resources: [default/autogen-replicaset]
+    result: fail
+  - isValidatingPolicy: true
+    policy: audit-disallow-latest-tag
+    kind: ReplicationController
+    resources: [default/autogen-replicationcontroller]
+    result: fail
+  - isValidatingPolicy: true
+    policy: audit-disallow-latest-tag
+    kind: StatefulSet
+    resources: [default/autogen-statefulset]
+    result: fail
+  - isValidatingPolicy: true
+    policy: audit-disallow-latest-tag
+    kind: CronJob
+    resources: [default/autogen-cronjob]
+    result: fail

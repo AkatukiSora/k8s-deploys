@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: image-tag-stable
+  namespace: default
+spec:
+  containers: [{name: app, image: "registry.example:5000/app:1.2.3"}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: image-tag-latest
+  namespace: default
+spec:
+  containers: [{name: app, image: "registry.example:5000/app:latest"}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: image-tag-case-boundary
+  namespace: default
+spec:
+  containers: [{name: app, image: "registry.example/app:Latest"}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: image-untagged
+  namespace: default
+spec:
+  containers: [{name: app, image: "registry.example/app"}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: image-digest
+  namespace: default
+spec:
+  containers: [{name: app, image: "registry.example/app@sha256:0123456789abcdef"}]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: image-latest-plus-digest
+  namespace: default
+spec:
+  containers: [{name: app, image: "registry.example/app:latest@sha256:0123456789abcdef"}]

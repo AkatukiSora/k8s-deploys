@@ -1,0 +1,55 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: legacy-audit-disallow-latest-tag
+policies:
+  - ../../../../../apps/security/kyverno-policies/audit/disallow-latest-tag.yaml
+resources:
+  - ../../../e2e/fixtures/audit-disallow-latest-tag.yaml
+  - ../../../e2e/fixtures/autogen-seven-controllers.yaml
+results:
+  - policy: audit-disallow-latest-tag
+    rule: no-latest-tag
+    kind: Pod
+    resources: [default/image-tag-stable, default/image-tag-case-boundary, default/image-untagged, default/image-digest, default/image-latest-plus-digest]
+    result: pass
+  - policy: audit-disallow-latest-tag
+    rule: no-latest-tag
+    kind: Pod
+    resources: [default/image-tag-latest]
+    result: fail
+  - policy: audit-disallow-latest-tag
+    rule: autogen-no-latest-tag
+    kind: DaemonSet
+    resources: [default/autogen-daemonset]
+    result: fail
+  - policy: audit-disallow-latest-tag
+    rule: autogen-no-latest-tag
+    kind: Deployment
+    resources: [default/autogen-deployment]
+    result: fail
+  - policy: audit-disallow-latest-tag
+    rule: autogen-no-latest-tag
+    kind: Job
+    resources: [default/autogen-job]
+    result: fail
+  - policy: audit-disallow-latest-tag
+    rule: autogen-no-latest-tag
+    kind: ReplicaSet
+    resources: [default/autogen-replicaset]
+    result: fail
+  - policy: audit-disallow-latest-tag
+    rule: autogen-no-latest-tag
+    kind: ReplicationController
+    resources: [default/autogen-replicationcontroller]
+    result: fail
+  - policy: audit-disallow-latest-tag
+    rule: autogen-no-latest-tag
+    kind: StatefulSet
+    resources: [default/autogen-statefulset]
+    result: fail
+  - policy: audit-disallow-latest-tag
+    rule: autogen-no-latest-tag
+    kind: CronJob
+    resources: [default/autogen-cronjob]
+    result: fail

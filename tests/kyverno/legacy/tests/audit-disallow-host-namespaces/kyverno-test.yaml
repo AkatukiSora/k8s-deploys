@@ -1,0 +1,60 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: legacy-audit-disallow-host-namespaces
+policies:
+  - ../../../../../apps/security/kyverno-policies/audit/disallow-host-namespaces.yaml
+resources:
+  - ../../../e2e/fixtures/audit-disallow-host-namespaces.yaml
+  - ../../../e2e/fixtures/autogen-seven-controllers.yaml
+results:
+  - policy: audit-disallow-host-namespaces
+    rule: host-namespaces-disallowed
+    kind: Pod
+    resources: [default/host-omitted, default/host-false]
+    result: pass
+  - policy: audit-disallow-host-namespaces
+    rule: host-namespaces-disallowed
+    kind: Pod
+    resources: [default/host-true]
+    result: fail
+  - policy: audit-disallow-host-namespaces
+    rule: host-namespaces-disallowed
+    kind: Pod
+    resources: [kube-system/host-true-kube-system, kube-public/host-true-kube-public, kube-node-lease/host-true-kube-node-lease, argocd/host-true-argocd, monitoring/host-true-monitoring, kyverno/host-true-kyverno, trivy-system/host-true-trivy-system]
+    result: skip
+  - policy: audit-disallow-host-namespaces
+    rule: autogen-host-namespaces-disallowed
+    kind: DaemonSet
+    resources: [default/autogen-daemonset]
+    result: fail
+  - policy: audit-disallow-host-namespaces
+    rule: autogen-host-namespaces-disallowed
+    kind: Deployment
+    resources: [default/autogen-deployment]
+    result: fail
+  - policy: audit-disallow-host-namespaces
+    rule: autogen-host-namespaces-disallowed
+    kind: Job
+    resources: [default/autogen-job]
+    result: fail
+  - policy: audit-disallow-host-namespaces
+    rule: autogen-host-namespaces-disallowed
+    kind: ReplicaSet
+    resources: [default/autogen-replicaset]
+    result: fail
+  - policy: audit-disallow-host-namespaces
+    rule: autogen-host-namespaces-disallowed
+    kind: ReplicationController
+    resources: [default/autogen-replicationcontroller]
+    result: fail
+  - policy: audit-disallow-host-namespaces
+    rule: autogen-host-namespaces-disallowed
+    kind: StatefulSet
+    resources: [default/autogen-statefulset]
+    result: fail
+  - policy: audit-disallow-host-namespaces
+    rule: autogen-host-namespaces-disallowed
+    kind: CronJob
+    resources: [default/autogen-cronjob]
+    result: fail

@@ -1,0 +1,24 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: synthetic-reconstruction-not-legacy-oracle
+policies:
+  - ../../policies/deny-kube-router-service-proxy-reconstruction.yaml
+resources:
+  - ../../../e2e/fixtures/deny-kube-router-service-proxy.yaml
+results:
+  - policy: deny-kube-router-service-proxy
+    rule: deny-kube-router-service-proxy
+    kind: DaemonSet
+    resources: [kube-system/kube-router]
+    result: fail
+  - policy: deny-kube-router-service-proxy
+    rule: deny-kube-router-service-proxy
+    kind: DaemonSet
+    resources: [kube-system/another-daemonset, default/kube-router]
+    result: skip
+  - policy: deny-kube-router-service-proxy
+    rule: deny-kube-router-service-proxy
+    kind: Deployment
+    resources: [kube-system/kube-router]
+    result: skip

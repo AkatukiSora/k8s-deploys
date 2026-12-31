@@ -1,0 +1,24 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: cel-deny-kube-router-service-proxy
+policies:
+  - ../../policies/deny-kube-router-service-proxy.yaml
+resources:
+  - ../../../e2e/fixtures/deny-kube-router-service-proxy.yaml
+results:
+  - isValidatingPolicy: true
+    policy: deny-kube-router-service-proxy
+    kind: DaemonSet
+    resources: [kube-system/kube-router]
+    result: fail
+  - isValidatingPolicy: true
+    policy: deny-kube-router-service-proxy
+    kind: DaemonSet
+    resources: [kube-system/another-daemonset, default/kube-router]
+    result: skip
+  - isValidatingPolicy: true
+    policy: deny-kube-router-service-proxy
+    kind: Deployment
+    resources: [kube-system/kube-router]
+    result: skip

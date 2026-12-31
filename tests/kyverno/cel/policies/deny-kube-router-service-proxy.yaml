@@ -1,0 +1,24 @@
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: deny-kube-router-service-proxy
+spec:
+  failurePolicy: Fail
+  validationActions: [Deny]
+  evaluation:
+    admission:
+      enabled: true
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [daemonsets]
+  matchConditions:
+    - name: exact-kube-router-daemonset
+      expression: >-
+        object.metadata.namespace == 'kube-system' &&
+        object.metadata.name == 'kube-router'
+  validations:
+    - message: The kube-system/kube-router DaemonSet is prohibited
+      expression: 'false'

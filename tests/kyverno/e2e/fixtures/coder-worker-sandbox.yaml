@@ -1,0 +1,95 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: coder-defaulted
+  namespace: coder-worker
+spec:
+  containers:
+    - name: workspace
+      image: "registry.example/workspace:stable"
+      resources:
+        limits:
+          cpu: "2"
+          memory: 2Gi
+          ephemeral-storage: 8Gi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: coder-localhost-profile
+  namespace: coder-worker
+spec:
+  runtimeClassName: gvisor
+  automountServiceAccountToken: false
+  securityContext:
+    seccompProfile:
+      type: Localhost
+      localhostProfile: profiles/workspace.json
+  containers:
+    - name: workspace
+      image: "registry.example/workspace:stable"
+      resources:
+        limits: {cpu: "2", memory: 2Gi, ephemeral-storage: 8Gi}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: coder-unconfined
+  namespace: coder-worker
+spec:
+  runtimeClassName: gvisor
+  automountServiceAccountToken: false
+  securityContext:
+    seccompProfile: {type: Unconfined}
+  containers:
+    - name: workspace
+      image: "registry.example/workspace:stable"
+      resources:
+        limits: {cpu: "2", memory: 2Gi, ephemeral-storage: 8Gi}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: coder-missing-memory-limit
+  namespace: coder-worker
+spec:
+  runtimeClassName: gvisor
+  automountServiceAccountToken: false
+  securityContext:
+    seccompProfile: {type: RuntimeDefault}
+  containers:
+    - name: workspace
+      image: "registry.example/workspace:stable"
+      resources:
+        limits: {cpu: "2", ephemeral-storage: 8Gi}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: coder-init-localhost-profile
+  namespace: coder-worker
+spec:
+  runtimeClassName: gvisor
+  automountServiceAccountToken: false
+  securityContext:
+    seccompProfile: {type: RuntimeDefault}
+  initContainers:
+    - name: init
+      image: "registry.example/init:stable"
+      securityContext:
+        seccompProfile:
+          type: Localhost
+          localhostProfile: profiles/init.json
+  containers:
+    - name: workspace
+      image: "registry.example/workspace:stable"
+      resources:
+        limits: {cpu: "2", memory: 2Gi, ephemeral-storage: 8Gi}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: coder-outside-namespace
+  namespace: default
+spec:
+  containers: [{name: workspace, image: "registry.example/workspace:stable"}]

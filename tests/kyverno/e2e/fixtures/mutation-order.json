@@ -1,0 +1,121 @@
+[
+  {
+    "name": "missing-pod-and-container-seccomp",
+    "input": {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {"name": "mutation-order-missing", "namespace": "coder-worker"},
+      "spec": {"containers": [{"name": "workspace", "image": "registry.example/workspace:stable"}]}
+    },
+    "legacyThenCel": {
+      "expected": {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "metadata": {"name": "mutation-order-missing", "namespace": "coder-worker"},
+        "spec": {
+          "runtimeClassName": "gvisor",
+          "automountServiceAccountToken": false,
+          "securityContext": {"seccompProfile": {"type": "RuntimeDefault"}},
+          "containers": [{"name": "workspace", "image": "registry.example/workspace:stable"}]
+        }
+      },
+      "expectedAfterSecondInvocation": {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "metadata": {"name": "mutation-order-missing", "namespace": "coder-worker"},
+        "spec": {
+          "runtimeClassName": "gvisor",
+          "automountServiceAccountToken": false,
+          "securityContext": {"seccompProfile": {"type": "RuntimeDefault"}},
+          "containers": [{"name": "workspace", "image": "registry.example/workspace:stable"}]
+        }
+      }
+    },
+    "celThenLegacy": {
+      "expected": {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "metadata": {"name": "mutation-order-missing", "namespace": "coder-worker"},
+        "spec": {
+          "runtimeClassName": "gvisor",
+          "automountServiceAccountToken": false,
+          "securityContext": {"seccompProfile": {"type": "RuntimeDefault"}},
+          "containers": [{"name": "workspace", "image": "registry.example/workspace:stable"}]
+        }
+      },
+      "expectedAfterSecondInvocation": {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "metadata": {"name": "mutation-order-missing", "namespace": "coder-worker"},
+        "spec": {
+          "runtimeClassName": "gvisor",
+          "automountServiceAccountToken": false,
+          "securityContext": {"seccompProfile": {"type": "RuntimeDefault"}},
+          "containers": [{"name": "workspace", "image": "registry.example/workspace:stable"}]
+        }
+      }
+    }
+  },
+  {
+    "name": "preserve-explicit-localhost-profile",
+    "input": {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {"name": "mutation-order-localhost", "namespace": "coder-worker"},
+      "spec": {
+        "runtimeClassName": "runc",
+        "automountServiceAccountToken": true,
+        "securityContext": {"seccompProfile": {"type": "Localhost", "localhostProfile": "profiles/workspace.json"}},
+        "containers": [{"name": "workspace", "image": "registry.example/workspace:stable"}]
+      }
+    },
+    "legacyThenCel": {
+      "expected": {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "metadata": {"name": "mutation-order-localhost", "namespace": "coder-worker"},
+        "spec": {
+          "runtimeClassName": "gvisor",
+          "automountServiceAccountToken": false,
+          "securityContext": {"seccompProfile": {"type": "Localhost", "localhostProfile": "profiles/workspace.json"}},
+          "containers": [{"name": "workspace", "image": "registry.example/workspace:stable"}]
+        }
+      },
+      "expectedAfterSecondInvocation": {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "metadata": {"name": "mutation-order-localhost", "namespace": "coder-worker"},
+        "spec": {
+          "runtimeClassName": "gvisor",
+          "automountServiceAccountToken": false,
+          "securityContext": {"seccompProfile": {"type": "Localhost", "localhostProfile": "profiles/workspace.json"}},
+          "containers": [{"name": "workspace", "image": "registry.example/workspace:stable"}]
+        }
+      }
+    },
+    "celThenLegacy": {
+      "expected": {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "metadata": {"name": "mutation-order-localhost", "namespace": "coder-worker"},
+        "spec": {
+          "runtimeClassName": "gvisor",
+          "automountServiceAccountToken": false,
+          "securityContext": {"seccompProfile": {"type": "Localhost", "localhostProfile": "profiles/workspace.json"}},
+          "containers": [{"name": "workspace", "image": "registry.example/workspace:stable"}]
+        }
+      },
+      "expectedAfterSecondInvocation": {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "metadata": {"name": "mutation-order-localhost", "namespace": "coder-worker"},
+        "spec": {
+          "runtimeClassName": "gvisor",
+          "automountServiceAccountToken": false,
+          "securityContext": {"seccompProfile": {"type": "Localhost", "localhostProfile": "profiles/workspace.json"}},
+          "containers": [{"name": "workspace", "image": "registry.example/workspace:stable"}]
+        }
+      }
+    }
+  }
+]

@@ -1,0 +1,19 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: legacy-audit-disallow-privileged
+policies:
+  - ../../../../../apps/security/kyverno-policies/audit/disallow-privileged.yaml
+resources:
+  - ../../../e2e/fixtures/audit-disallow-privileged.yaml
+results:
+  - policy: audit-disallow-privileged
+    rule: privileged-disallowed
+    kind: Pod
+    resources: [default/privileged-context-empty, default/privileged-explicit-false]
+    result: pass
+  - policy: audit-disallow-privileged
+    rule: privileged-disallowed
+    kind: Pod
+    resources: [default/privileged-context-missing, default/privileged-explicit-true]
+    result: fail
