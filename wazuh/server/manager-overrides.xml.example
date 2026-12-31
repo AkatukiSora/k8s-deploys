@@ -1,0 +1,16 @@
+<!--
+  Fragment for /etc/wazuh-manager/wazuh-manager.conf (Wazuh 5.0 manager).
+  Merge into the existing <wazuh_config>; do not replace the installer-written file.
+  Apply with the config check from docs/wazuh/runbook-install.md.
+-->
+<wazuh_config>
+  <remote>
+    <!-- 5.x agents only: enrollment and events over HTTPS 1517. -->
+    <legacy>
+      <enabled>no</enabled>
+    </legacy>
+    <agents>
+      <allow_higher_versions>no</allow_higher_versions>
+    </agents>
+  </remote>
+</wazuh_config>

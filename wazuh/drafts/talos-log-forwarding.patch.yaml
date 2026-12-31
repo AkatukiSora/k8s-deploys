@@ -1,0 +1,16 @@
+# DRAFT - not applied. Kept outside talos/patches/ so talos/scripts/generate.sh
+# never includes it. Phase 2 moves it into talos/patches/common.yaml after the
+# receiver on the Wazuh VM is verified (see docs/wazuh/runbook-install.md).
+# Replace the documentation address with the Wazuh VM address.
+machine:
+  logging:
+    destinations:
+      - endpoint: "tcp://192.0.2.50:5140/"
+        format: json_lines
+        extraTags:
+          cluster: k8s-soralab
+---
+apiVersion: v1alpha1
+kind: KmsgLogConfig
+name: wazuh-kmsg
+url: tcp://192.0.2.50:5140/

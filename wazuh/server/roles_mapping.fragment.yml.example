@@ -1,0 +1,10 @@
+# Fragment for /etc/wazuh-indexer/wazuh-indexer-security/roles_mapping.yml.
+# Admin only at first; analyst/readonly index roles are defined in phase 2
+# after the built-in Wazuh roles in 5.0 are reviewed on the live server.
+all_access:
+  reserved: false
+  hidden: false
+  backend_roles:
+    - "wazuh-admins"
+    - "admin"
+  description: "Maps authentik app:wazuh:global:admin to all_access"
