@@ -16,16 +16,11 @@ spec:
         - /status
       jqPathExpressions:
         - .spec.conversion.webhook.clientConfig.caBundle
-    - group: kyverno.io
-      kind: ClusterPolicy
-      jsonPointers:
-        - /status
   sources:
     - repoURL: https://kyverno.github.io/kyverno/
       chart: kyverno
-      # Stay on the dual-engine release until the CEL admission probes pass
-      # and the legacy policies have been retired.
-      targetRevision: 3.9.1
+      # Existing clusters must complete docs/kyverno-migration.md first.
+      targetRevision: 3.10.0
       helm:
         valueFiles:
           - $repo/apps/security/kyverno/values.yaml
