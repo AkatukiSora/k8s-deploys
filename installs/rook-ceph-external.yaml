@@ -25,3 +25,7 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      # The CSI CRDs exceed the last-applied annotation size limit. Both
+      # already use argocd-controller as their server-side field manager.
+      - ServerSideApply=true
+      - ClientSideApplyMigration=false

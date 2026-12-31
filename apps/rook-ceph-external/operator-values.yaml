@@ -4,12 +4,10 @@ crds:
 currentNamespaceOnly: true
 enableDiscoveryDaemon: false
 
-# Existing ceph-csi charts own RBD and CephFS provisioning in this cluster.
+# Keep the existing operator, its CRDs and CephConnection/ClientProfile.
+# The separate ceph-csi Application owns RBD and CephFS provisioning.
 csi:
-  rookUseCsiOperator: false
-  enableRbdDriver: false
-  enableCephfsDriver: false
-  disableCsiDriver: "true"
+  installCsiOperator: true
 
 rbacAggregate:
   enableOBCs: true
