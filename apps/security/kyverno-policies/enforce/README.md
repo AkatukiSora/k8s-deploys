@@ -6,12 +6,18 @@ effect, and must document its scope and rollback here.
 
 ## coder-worker-sandbox
 
-- Scope: Pods in the `coder-worker` namespace only. The webhook uses a
+- Scope: Pods and Pod templates in the `coder-worker` namespace. The webhook uses a
   `request.namespace` match condition, so `failurePolicy: Fail` does not affect
   other namespaces if Kyverno is unavailable.
 - Mutates: `runtimeClassName: gvisor`, `automountServiceAccountToken: false`,
   and a default seccomp profile of `RuntimeDefault`.
-- Validates: gVisor runtime, seccomp `RuntimeDefault`/`Localhost`, and CPU,
-  memory, and ephemeral-storage limits.
-- Rollback: remove `enforce/coder-worker-sandbox.yaml` from the kustomization.
-  Pods already running keep their settings; new Pods are no longer mutated.
+- The mutation uses the PodSpec path for Pods, controllers and CronJobs. It
+  preserves explicit seccomp profiles and other security context fields.
+- Validation checks the runtime, disabled token automount, Pod and explicit
+  regular/init container seccomp profiles, and CPU, memory and ephemeral-storage
+  limits for regular containers. The Pod admission check also covers Pods
+  created by controllers that Kyverno filters, such as ReplicaSets.
+- Run `python3 tests/check_kyverno_admission.py CONTEXT` from the repository
+  root. This sends synthetic server-side dry runs and checks both scopes.
+- Roll back the mutation and validation together while retaining a verified
+  enforcement path. See [the migration procedure](../../../../docs/kyverno-migration.md).

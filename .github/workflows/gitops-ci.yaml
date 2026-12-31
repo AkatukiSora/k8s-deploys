@@ -138,6 +138,17 @@ jobs:
       - name: Test VolSync rules with promtool
         run: python tests/check_volsync_alerts.py
       - run: python -m unittest discover -s tests -v
+      - name: Test CEL policies with the Kyverno engine
+        env:
+          KYVERNO_VERSION: v1.20.0
+          KYVERNO_SHA256: "06b8f3ca7b5626473be8fb4d343ad54ab84e317142766f72420e7d44b80942e2"
+        run: |
+          set -euo pipefail
+          archive="${RUNNER_TEMP}/kyverno.tar.gz"
+          curl -fsSL -o "${archive}" "https://github.com/kyverno/kyverno/releases/download/${KYVERNO_VERSION}/kyverno-cli_${KYVERNO_VERSION}_linux_x86_64.tar.gz"
+          printf '%s  %s\n' "${KYVERNO_SHA256}" "${archive}" | sha256sum --check -
+          tar -xzf "${archive}" -C "${RUNNER_TEMP}/bin" kyverno
+          kyverno test tests/kyverno
 
   ci-success:
     name: ci-success

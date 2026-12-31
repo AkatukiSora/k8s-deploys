@@ -10,4 +10,13 @@ resources:
   - audit/require-run-as-non-root.yaml
   - audit/require-drop-capabilities.yaml
   - audit/restrict-automount-serviceaccount-token.yaml
+  - enforce/coder-worker-sandbox-mutate.yaml
   - enforce/coder-worker-sandbox.yaml
+  - legacy/disallow-host-namespaces.yaml
+  - legacy/disallow-latest-tag.yaml
+  - legacy/disallow-privileged.yaml
+  - legacy/require-drop-capabilities.yaml
+  - legacy/require-requests-limits.yaml
+  - legacy/require-run-as-non-root.yaml
+  - legacy/restrict-automount-serviceaccount-token.yaml
+  - legacy/coder-worker-sandbox.yaml

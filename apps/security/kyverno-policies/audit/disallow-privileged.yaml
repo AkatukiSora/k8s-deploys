@@ -1,30 +1,36 @@
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
 metadata:
   name: audit-disallow-privileged
   annotations:
     policies.kyverno.io/category: Pod Security
 spec:
-  admission: true
-  validationFailureAction: Audit
-  background: true
-  emitWarning: false
-  rules:
-    - name: privileged-disallowed
-      skipBackgroundRequests: true
-      match:
-        any:
-          - resources:
-              kinds: [Pod]
-      exclude:
-        any:
-          - resources:
-              namespaces: [kube-system, kube-public, kube-node-lease, argocd, monitoring, kyverno, trivy-system]
-      validate:
-        allowExistingViolations: true
-        message: "Privileged containers are not allowed."
-        pattern:
-          spec:
-            containers:
-              - securityContext:
-                  =(privileged): "false"
+  failurePolicy: Ignore
+  validationActions: [Audit]
+  evaluation:
+    admission:
+      enabled: true
+    background:
+      enabled: true
+  autogen:
+    podControllers:
+      controllers: [daemonsets, deployments, jobs, replicasets, replicationcontrollers, statefulsets, cronjobs]
+  matchConstraints:
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, kube-public, kube-node-lease, argocd, monitoring, kyverno, trivy-system]
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  validations:
+    - message: Container securityContext must be present and privileged must not be true
+      expression: >-
+        object.spec.containers.all(container,
+          has(container.securityContext) &&
+          (!has(container.securityContext.privileged) ||
+            container.securityContext.privileged == false)
+        )
