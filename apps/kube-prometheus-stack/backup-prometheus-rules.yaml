@@ -53,6 +53,14 @@ spec:
         - record: backup:volsync_expected
           labels: {obj_namespace: vikunja, obj_name: vikunja-data, method: restic}
           expr: vector(1)
+        # Some volume owners have no local scrape targets. Their only
+        # exporter is VolSync, which runs in a different namespace.
+        - record: backup:namespace_expected
+          expr: |
+            group by (namespace) (
+              backup:cnpg_expected or
+              label_replace(backup:volsync_expected, "namespace", "$1", "obj_namespace", "(.+)")
+            )
         - record: backup:cnpg_last_success_timestamp_seconds
           expr: |
             max by (namespace, cluster) (

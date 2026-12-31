@@ -23,6 +23,14 @@ tests:
       - series: 'volsync_volume_out_of_sync{job="volsync-metrics",role="destination",method="restic",obj_namespace="monitoring",obj_name="prometheus-db"}'
         values: '0x45'
     promql_expr_test:
+      - expr: count(backup:namespace_expected{namespace=~"hermes|immich|influxdb"})
+        eval_time: 40m
+        exp_samples:
+          - {labels: '{}', value: 3}
+      - expr: count(backup:namespace_expected{namespace="monitoring"})
+        eval_time: 40m
+        exp_samples:
+          - {labels: '{}', value: 1}
       - panel: CloudNativePG / Barman Clusters
         eval_time: 40m
         exp_samples:

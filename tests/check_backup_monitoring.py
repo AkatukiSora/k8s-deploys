@@ -38,9 +38,12 @@ def main():
     fixtures = repository_root / "tests/fixtures"
     rules = yaml.safe_load((stack / "backup-prometheus-rules.yaml").read_text())["spec"]
     dashboard = yaml.safe_load((stack / "kubernetes-backup-overview-dashboard.yaml").read_text())
+    content = json.loads(dashboard["data"]["kubernetes-backup-overview.json"])
+    variables = {v["name"]: v["query"] for v in content["templating"]["list"]}
+    assert variables["namespace"] == "label_values(backup:namespace_expected, namespace)"
     queries = {
         (panel["title"], target["refId"]): target["expr"]
-        for panel in json.loads(dashboard["data"]["kubernetes-backup-overview.json"])["panels"]
+        for panel in content["panels"]
         for target in panel["targets"]
     }
     # Parse and evaluate every dashboard target against the same duplicate Pod
